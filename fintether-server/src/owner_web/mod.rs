@@ -1967,6 +1967,10 @@ mod tests {
 }
 
 #[cfg(test)]
+#[path = "tests/workspace_target.rs"]
+mod workspace_target;
+
+#[cfg(test)]
 #[path = "tests/wss.rs"]
 mod wss_tests;
 

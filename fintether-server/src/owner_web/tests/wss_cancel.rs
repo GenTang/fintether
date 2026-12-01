@@ -8,6 +8,7 @@
 //! recovery restart started before the deadline. That matches the post-restart `get_task` (5s) /
 //! `terminal_data_acked` (3s) / continuation (4s) budgets being too tight under suite load, not a
 //! product hang (a hang would fail isolated too).
+use super::workspace_target::workspace_target_dir;
 use super::*;
 use std::os::{fd::AsRawFd, unix::fs::PermissionsExt};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
@@ -68,8 +69,7 @@ async fn actual_daemon_active_revoke_cancel_before_and_after_real_effect() {
             let mut control =
                 tokio::io::BufReader::new(tokio::net::UnixStream::from_std(control).unwrap());
             let fd = inherited.as_raw_fd();
-            let binary = std::path::PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap())
-                .join("debug/fintetherd-cancel-fixture");
+            let binary = workspace_target_dir().join("debug/fintetherd-cancel-fixture");
             let mut command = tokio::process::Command::new(binary);
             command
                 .arg("connect")
@@ -137,7 +137,7 @@ async fn actual_daemon_active_revoke_cancel_before_and_after_real_effect() {
             let delivered=tokio::time::timeout(Duration::from_secs(15),continuation).await??;
             check(!matches!(delivered,Ok(true)),&mut checks)?;
             let history=std::fs::read(dir.join("execution-ledger/history.jsonl"))?;
-            let mut restarted=tokio::process::Command::new(std::path::PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap()).join("debug/fintetherd"))
+            let mut restarted=tokio::process::Command::new(workspace_target_dir().join("debug/fintetherd"))
               .arg("connect").arg("--data-dir").arg(&dir).arg("--read-root").arg(&root).arg("--write-root").arg(&root).arg("--policy-file").arg(&policy)
               .env("FINTETHER_TLS_CA_FILE",f.dir.path().join("cert.pem")).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).kill_on_drop(true).spawn()?;
             let restart_pid=restarted.id().unwrap();eprintln!("OWN_RESOURCE recovery restart pid={restart_pid}");
@@ -450,8 +450,7 @@ async fn actual_daemon_scoped_cancel_hostile_context_and_exact_old_envelope_repl
             );
             Ok::<_, anyhow::Error>(())
         });
-        let binary = std::path::PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap())
-            .join("debug/fintetherd-cancel-fixture");
+        let binary = workspace_target_dir().join("debug/fintetherd-cancel-fixture");
         let mut command = tokio::process::Command::new(binary);
         command
             .arg("connect")
@@ -569,9 +568,7 @@ async fn r1_revoke_during_executing_ftest_sleep() -> anyhow::Result<()> {
     .unwrap()
     .publish_new(dir.join("pairing.json"))
     .unwrap();
-    let target = std::path::PathBuf::from(
-        std::env::var_os("CARGO_TARGET_DIR").expect("explicit local target directory required"),
-    );
+    let target = workspace_target_dir();
     let sleep = target.join("debug/ftest_sleep");
     anyhow::ensure!(
         sleep.is_file(),

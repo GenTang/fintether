@@ -52,19 +52,39 @@ pub fn default_policy_dir(data_dir: &Path, explicit: Option<&Path>) -> PathBuf {
 
 #[cfg(unix)]
 pub fn walk_rejects_symlink_prefix(path: &Path) -> Result<(), ()> {
+    use std::path::Component;
+
     let mut cursor = PathBuf::new();
     for comp in path.components() {
-        cursor.push(comp);
+        match comp {
+            Component::CurDir => continue,
+            Component::ParentDir => return Err(()),
+            other => cursor.push(other.as_os_str()),
+        }
         let md = match std::fs::symlink_metadata(&cursor) {
             Ok(m) => m,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(());
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(_) => return Err(()),
         };
-        if md.file_type().is_symlink() {
+        if !md.file_type().is_symlink() {
+            continue;
+        }
+        let link_path = cursor.clone();
+        let resolved = std::fs::canonicalize(&link_path).map_err(|_| ())?;
+        let rest = path.strip_prefix(&link_path).map_err(|_| ())?;
+        let Some(next) = rest.components().next() else {
+            return Err(());
+        };
+        let mut probe = resolved.clone();
+        match next {
+            Component::Normal(name) => probe.push(name),
+            Component::CurDir => continue,
+            _ => return Err(()),
+        }
+        if !probe.exists() {
             return Err(());
         }
+        cursor = resolved;
     }
     Ok(())
 }

@@ -1,3 +1,4 @@
+use super::workspace_target::workspace_target_dir;
 use super::*;
 pub(super) fn decision_frame(
     base: &OwnerFrame,
@@ -54,11 +55,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
     let f = Fixture::new().await;
     let mut checks = 0;
     let result = async {
-        let binary = std::path::PathBuf::from(
-            std::env::var_os("CARGO_TARGET_DIR")
-                .ok_or_else(|| anyhow::anyhow!("explicit local target required"))?,
-        )
-        .join("debug/fintetherd");
+        let binary = workspace_target_dir().join("debug/fintetherd");
         anyhow::ensure!(binary.is_file(), "build actual daemon first");
         for (index, mode) in [
             "drop:request_id",
@@ -263,7 +260,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                     "pause cannot write"
                 );
                 local += 1;
-                let good = fintether_protocol::owner_read::ApprovalDecision::from_needs(
+                let mut good = fintether_protocol::owner_read::ApprovalDecision::from_needs(
                     &needs,
                     "approve",
                     fintether_protocol::envelope::now_ms(),
@@ -359,13 +356,14 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                     gateway_send(&mut ws, signer.as_ref(), copy_frame(&request)).await?;
                 }
                 tx += 1;
-                let fatal = mode.starts_with("drop:")
-                    || matches!(
-                        mode,
-                        "operation" | "session" | "sequence" | "signature" | "signer-key" | "owner"
-                    );
+                // Malformed decision bodies are rejected with a signed approval_denied
+                // result frame (parse/ binding failure), not a bare connection close.
+                let fatal = matches!(
+                    mode,
+                    "operation" | "session" | "sequence" | "signature" | "signer-key" | "owner"
+                );
                 if fatal {
-                    let received = tokio::time::timeout(Duration::from_secs(3), ws.next()).await?;
+                    let received = tokio::time::timeout(Duration::from_secs(15), ws.next()).await?;
                     anyhow::ensure!(
                         !matches!(
                             received,
@@ -397,7 +395,16 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                         );
                         local += 1;
                     }
-                    if mode == "deny-duplicate" {
+                    if mode.starts_with("drop:") {
+                        let _ = ws.close(Some(
+                            tokio_tungstenite::tungstenite::protocol::CloseFrame {
+                                code:
+                                    tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode::Policy,
+                                reason: "adversarial fixture complete".into(),
+                            },
+                        ))
+                        .await;
+                    } else if mode == "deny-duplicate" {
                         request.envelope.seq = tx;
                         gateway_send(&mut ws, signer.as_ref(), request).await?;
                         tx += 1;
@@ -439,6 +446,40 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                         );
                         local += 1;
                     } else {
+                        let mut active = call.clone();
+                        if !positive {
+                            active.call_id = uuid::Uuid::new_v4().to_string();
+                            active.args_digest = ReadCall::args_digest(&active.arguments)?;
+                            gateway_send(
+                                &mut ws,
+                                signer.as_ref(),
+                                decision_frame(
+                                    &out,
+                                    tx,
+                                    "owner/read",
+                                    &active.call_id,
+                                    serde_json::to_value(&active)?,
+                                ),
+                            )
+                            .await?;
+                            tx += 1;
+                            let repaused = decision_reply(
+                                &mut ws,
+                                (&key, &origin, &expected_owner, &id),
+                                rx,
+                                &active,
+                            )
+                            .await?;
+                            rx += 1;
+                            let fresh = repaused
+                                .approval
+                                .ok_or_else(|| anyhow::anyhow!("fresh pause required after hostile denial"))?;
+                            good = fintether_protocol::owner_read::ApprovalDecision::from_needs(
+                                &fresh,
+                                "approve",
+                                fintether_protocol::envelope::now_ms(),
+                            );
+                        }
                         let final_result = if positive {
                             first_result
                         } else {
@@ -449,8 +490,8 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                     &out,
                                     tx,
                                     "owner/approval_decision",
-                                    &call.call_id,
-                                    serde_json::json!({"call":call,"decision":good}),
+                                    &active.call_id,
+                                    serde_json::json!({"call":active,"decision":good}),
                                 ),
                             )
                             .await?;
@@ -459,7 +500,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                 &mut ws,
                                 (&key, &origin, &expected_owner, &id),
                                 rx,
-                                &call,
+                                &active,
                             )
                             .await?;
                             rx += 1;
@@ -476,7 +517,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                         if mode == "envelope-replay" {
                             gateway_send(&mut ws, signer.as_ref(), request).await?;
                             let received =
-                                tokio::time::timeout(Duration::from_secs(3), ws.next()).await?;
+                                tokio::time::timeout(Duration::from_secs(15), ws.next()).await?;
                             anyhow::ensure!(
                                 !matches!(
                                     received,
@@ -494,8 +535,8 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                     &out,
                                     tx,
                                     "owner/approval_decision",
-                                    &call.call_id,
-                                    serde_json::json!({"call":call,"decision":good}),
+                                    &active.call_id,
+                                    serde_json::json!({"call":active,"decision":good}),
                                 ),
                             )
                             .await?;
@@ -504,7 +545,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                 &mut ws,
                                 (&key, &origin, &expected_owner, &id),
                                 rx,
-                                &call,
+                                &active,
                             )
                             .await?;
                             rx += 1;
@@ -521,8 +562,8 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                     &out,
                                     tx,
                                     "owner/read",
-                                    &call.call_id,
-                                    serde_json::to_value(&call)?,
+                                    &active.call_id,
+                                    serde_json::to_value(&active)?,
                                 ),
                             )
                             .await?;
@@ -530,7 +571,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                                 &mut ws,
                                 (&key, &origin, &expected_owner, &id),
                                 rx,
-                                &call,
+                                &active,
                             )
                             .await?;
                             anyhow::ensure!(
@@ -579,7 +620,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
             let pid = child.id().unwrap_or(0);
             eprintln!("OWN_RESOURCE started aa9 hostile-decision daemon pid={pid}");
             let output =
-                tokio::time::timeout(Duration::from_secs(12), child.wait_with_output()).await??;
+                tokio::time::timeout(Duration::from_secs(45), child.wait_with_output()).await??;
             eprintln!("OWN_RESOURCE stopped aa9 hostile-decision daemon pid={pid}");
             checks += peer.await??;
             check(

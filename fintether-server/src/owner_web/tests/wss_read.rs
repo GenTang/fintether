@@ -1,4 +1,5 @@
 //! Real TLS boundary faults. Malicious peer payloads are NOT real tool successes.
+use super::workspace_target::workspace_target_dir;
 use super::*;
 use crate::pairing_store::{AuthorizeRequest, ClientRegistration, ConsentDecision, TokenRequest};
 use base64::Engine;
@@ -413,11 +414,7 @@ async fn actual_daemon_signed_read_hostile_command_binding_and_replay_oracles() 
     let f = Fixture::new().await;
     let mut checks = 0;
     let result = async {
-        let binary = std::path::PathBuf::from(
-            std::env::var_os("CARGO_TARGET_DIR")
-                .ok_or_else(|| anyhow::anyhow!("explicit local target required"))?,
-        )
-        .join("debug/fintetherd");
+        let binary = workspace_target_dir().join("debug/fintetherd");
         anyhow::ensure!(binary.is_file(), "build actual daemon first");
         for (index, mode) in [
             "operation",

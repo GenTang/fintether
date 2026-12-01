@@ -337,6 +337,7 @@ pub(super) async fn run_volume_range(
 
 #[tokio::test(flavor = "current_thread")]
 async fn randomized_smoke_sequences() -> Result<()> {
+    let _guard = super::sync::lock();
     let n = env_usize("FINTETHER_A17_SEQUENCES", 8);
     let seed = env_u64("FINTETHER_A17_SEED", 0xA17C0B1EED);
     run_volume(seed, n).await
@@ -352,6 +353,7 @@ async fn randomized_acceptance_sequences() -> Result<()> {
 
 #[tokio::test(flavor = "current_thread")]
 async fn checkpoint_resume_continues_at_completed_sequence() -> Result<()> {
+    let _guard = super::sync::lock();
     #[allow(clippy::unusual_byte_groupings)]
     let seed = 0xA17_C0E5_00_u64;
     let dir = tempfile::tempdir()?;

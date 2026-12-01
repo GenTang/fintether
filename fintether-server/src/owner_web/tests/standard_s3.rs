@@ -201,9 +201,7 @@ fn free_port() -> u16 {
 }
 
 fn target_bin(name: &str) -> std::path::PathBuf {
-    let mut p = std::path::PathBuf::from(
-        std::env::var_os("CARGO_TARGET_DIR").expect("explicit local target directory required"),
-    );
+    let mut p = crate::owner_web::workspace_target::workspace_target_dir();
     p.push("debug");
     p.push(name);
     p
