@@ -17,7 +17,7 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 ## What FinTether does, in one minute
 
-Close your laptop lid and an agent in the cloud can keep going: triaging mail, calling APIs, updating tickets. A lot of real work still lives on another machine: the repo you never pushed, the export still on disk, the command-line tool that only runs locally. FinTether is the bridge that lets an agent reach files and tools on that other computer, when that computer is online, paired with you, and allowed to do it, without opening inbound ports on your home or office network.
+You're away from your desk, but the work you need is on a computer at home or in the office: the repo you never pushed, the export still on disk, the command-line tool that only runs locally. FinTether lets you send an agent, running in the cloud or on another computer, to that machine to carry on the work there with its files and tools. It works only when that computer is online, paired with you, and the action is allowed, and it never opens inbound ports on your home or office network.
 
 There are three pieces, and you run all of them yourself:
 
