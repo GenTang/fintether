@@ -140,7 +140,7 @@ async fn enroll_device(
         token.len()
     );
     assert!(
-        !token.contains(&enroll["device_id"].as_str().unwrap()),
+        !token.contains(enroll["device_id"].as_str().unwrap()),
         "M3: token must not embed device_id"
     );
     Ok((
@@ -1221,6 +1221,7 @@ async fn device_audit_mixed_batch_kinds() -> anyhow::Result<()> {
             enroll_device(&client, &http_base, "audit-batch-user", &key).await?;
         let audit_log = dev_dir.join("audit.jsonl");
 
+        #[allow(clippy::too_many_arguments)]
         async fn spawn_audit_device(
             ws_port: u16,
             key: &std::path::Path,

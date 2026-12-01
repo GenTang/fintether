@@ -843,11 +843,11 @@ mod tests {
     fn resolve_true_executable_prefers_existing_path() {
         let p = resolve_true_executable();
         if Path::new("/usr/bin/true").is_file() {
-            assert_eq!(p, PathBuf::from("/usr/bin/true"));
+            assert_eq!(p, Path::new("/usr/bin/true"));
         } else if Path::new("/bin/true").is_file() {
-            assert_eq!(p, PathBuf::from("/bin/true"));
+            assert_eq!(p, Path::new("/bin/true"));
         } else {
-            assert!(p == PathBuf::from("true") || p.is_file());
+            assert!(p == Path::new("true") || p.is_file());
         }
     }
 

@@ -159,7 +159,7 @@ async fn host_tools_absolute_and_relative_roots() -> anyhow::Result<()> {
         let device_id = enroll["device_id"].as_str().unwrap();
 
         let mut daemon = Command::new(bin("fintetherd")?);
-        daemon.env("FINTETHER_DEVICE_TOKEN", &token);
+        daemon.env("FINTETHER_DEVICE_TOKEN", token);
         allow_insecure_plaintext(&mut daemon);
         pin_gateway_pubkey(&mut daemon, &enroll)?;
         let daemon = daemon
@@ -529,7 +529,7 @@ async fn copying_fintetherd_exits_instead_of_reconnecting() -> anyhow::Result<()
     let token = enroll["device_token"].as_str().unwrap();
     let device_id = enroll["device_id"].as_str().unwrap();
     let mut daemon = Command::new(bin("fintetherd")?);
-    daemon.env("FINTETHER_DEVICE_TOKEN", &token);
+    daemon.env("FINTETHER_DEVICE_TOKEN", token);
     allow_insecure_plaintext(&mut daemon);
     pin_gateway_pubkey(&mut daemon, &enroll)?;
     let daemon = daemon

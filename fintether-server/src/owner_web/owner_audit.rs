@@ -152,6 +152,7 @@ impl OwnerAudit {
         self.record("cimd_fetch_result",serde_json::json!({"request_id":uuid::Uuid::new_v4().to_string(),"owner":owner,"client_id":safe_url,"client_id_digest":digest,"result":result,"source":source,"grant_id":null}))?;
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn cimd_client_id_mismatch(
         &self,
         owner: &Principal,

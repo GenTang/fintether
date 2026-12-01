@@ -21,6 +21,8 @@ fn main() {
             .stderr(std::process::Stdio::null())
             .spawn();
         if let Some(pid_file) = args.next() {
+            // The child is left running on purpose; tests kill the whole tree.
+            #[allow(clippy::zombie_processes)]
             let child = child.expect("spawn child");
             std::fs::write(
                 pid_file,

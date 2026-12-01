@@ -115,7 +115,7 @@ async fn enroll_default_and_explicit_display_name() -> anyhow::Result<()> {
     bin_util::with_e2e_timeout(async {
         let (_tmp, client, base, _gw, _audit) = gateway_tmp().await?;
         let a = enroll(&client, &base, "u1", None).await?;
-        assert!(a["display_name"].as_str().unwrap().len() >= 1);
+        assert!(!a["display_name"].as_str().unwrap().is_empty());
         let b = enroll(&client, &base, "u1", Some("my-laptop")).await?;
         assert_eq!(b["display_name"], "my-laptop");
         Ok(())

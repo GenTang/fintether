@@ -133,7 +133,7 @@ async fn real_process_gateway_and_fintetherd() -> anyhow::Result<()> {
         let device_id = enroll["device_id"].as_str().unwrap();
 
         let mut daemon = Command::new(bin("fintetherd")?);
-        daemon.env("FINTETHER_DEVICE_TOKEN", &token);
+        daemon.env("FINTETHER_DEVICE_TOKEN", token);
         allow_insecure_plaintext(&mut daemon);
         pin_gateway_pubkey(&mut daemon, &enroll)?;
         let mut daemon = daemon

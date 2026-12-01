@@ -1,4 +1,6 @@
 //! Resolve sibling crate binaries for process/MCP e2e tests.
+// Shared by several test binaries; each one uses only part of it.
+#![allow(dead_code)]
 
 pub const INTEGRATION_ADMIN_TOKEN: &str = "integration-test-admin-token-32-chars-min!!";
 
@@ -26,7 +28,7 @@ pub fn write_private_file(path: &std::path::Path, body: &str) -> std::io::Result
 }
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus};
 use std::time::Duration;
 
 /// Per-integration-test wall clock (override with `FINTETHER_E2E_TEST_TIMEOUT_SECS`).
