@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Package signed-off release archives with a short README.
+# Usage:
+#   scripts/package-release.sh <version> <kind> <dest-dir> <binary> [binary...]
+# kind is one of: linux-server | linux-gateway-x64 | linux-gateway-arm64 | linux-daemon | macos-daemon | windows-daemon
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [[ $# -lt 4 ]]; then
+  echo "usage: $0 <version> <kind> <dest-dir> <binary> [binary...]" >&2
+  exit 2
+fi
+
+VERSION="$1"
+KIND="$2"
+DEST_DIR="$3"
+shift 3
+
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+  echo "version must look like 0.1.0 with no leading v (got: '${VERSION}')" >&2
+  exit 1
+fi
+
+case "$KIND" in
+  linux-server)
+    name="fintether-server-v${VERSION}-linux-x64"
+    title="FinTether Linux server (x86_64)"
+    contents="- \`fintether-gateway\` — the gateway
+- \`fintether-cli\` — admin / operator CLI (including \`audit-verify\`)"
+    ;;
+  linux-gateway-x64)
+    name="fintether-gateway-v${VERSION}-linux-x64"
+    title="FinTether gateway for Linux (x86_64)"
+    contents="- \`fintether-gateway\` — owner gateway (musl-linked; portable on common x86_64 Linux)
+- \`fintether-cli\` — admin / operator CLI (including \`audit-verify\`)"
+    ;;
+  linux-gateway-arm64)
+    name="fintether-gateway-v${VERSION}-linux-arm64"
+    title="FinTether gateway for Linux (ARM64)"
+    contents="- \`fintether-gateway\` — owner gateway (musl-linked; portable on common AArch64 Linux)
+- \`fintether-cli\` — admin / operator CLI (including \`audit-verify\`)"
+    ;;
+  linux-daemon)
+    name="fintetherd-v${VERSION}-linux-x64"
+    title="FinTether device daemon for Linux (x86_64)"
+    contents="- \`fintetherd\` — the device daemon (musl-linked; portable on common x86_64 Linux)"
+    ;;
+  macos-daemon)
+    name="fintetherd-v${VERSION}-macos-arm64"
+    title="FinTether device daemon for macOS (Apple silicon)"
+    contents="- \`fintetherd\` — the device daemon"
+    ;;
+  windows-daemon)
+    name="fintetherd-v${VERSION}-windows-x64"
+    title="FinTether device daemon for Windows (x64)"
+    contents="- \`fintetherd.exe\` — the device daemon"
+    ;;
+  *)
+    echo "unknown kind: ${KIND} (expected linux-server, linux-gateway-x64, linux-gateway-arm64, linux-daemon, macos-daemon, or windows-daemon)" >&2
+    exit 2
+    ;;
+esac
+
+mkdir -p "$DEST_DIR"
+DEST_DIR="$(cd "$DEST_DIR" && pwd)"
+stage="${DEST_DIR}/${name}"
+rm -rf "$stage"
+mkdir -p "$stage"
+
+for bin in "$@"; do
+  if [[ ! -f "$bin" ]]; then
+    echo "missing binary: ${bin}" >&2
+    exit 1
+  fi
+  cp "$bin" "$stage/"
+  base="$(basename "$bin")"
+  if [[ "$base" != *.exe ]]; then
+    chmod +x "${stage}/${base}"
+  fi
+done
+
+if [[ -f "$ROOT/LICENSE" ]]; then
+  cp "$ROOT/LICENSE" "$stage/"
+fi
+
+cat > "${stage}/README.md" <<README
+# ${title}
+
+Version **${VERSION}**.
+
+This archive contains:
+
+${contents}
+
+The binaries are **unsigned** (not code-signed or notarized). macOS Gatekeeper and Windows SmartScreen may warn the first time you open them.
+
+FinTether is licensed under Apache-2.0; see the repository \`LICENSE\` and \`THIRD_PARTY_LICENSES.md\`.
+
+Build, configure, and operate from source documentation:
+
+- https://github.com/finogeeks/fintether/blob/main/docs/standard-quickstart.md (Standard owner gateway + paired fintetherd)
+- https://github.com/finogeeks/fintether/blob/main/docs/getting-started.md (build, tests, legacy token mode)
+- https://github.com/finogeeks/fintether/blob/main/docs/production-deployment.md
+README
+
+case "$KIND" in
+  windows-daemon)
+    rm -f "${DEST_DIR}/${name}.zip"
+    (cd "$DEST_DIR" && zip -r "${name}.zip" "$name")
+    echo "wrote ${DEST_DIR}/${name}.zip"
+    ;;
+  *)
+    rm -f "${DEST_DIR}/${name}.tar.gz"
+    tar -C "$DEST_DIR" -czf "${DEST_DIR}/${name}.tar.gz" "$name"
+    echo "wrote ${DEST_DIR}/${name}.tar.gz"
+    ;;
+esac

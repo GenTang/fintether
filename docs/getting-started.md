@@ -1,0 +1,144 @@
+**English** · [简体中文](getting-started.zh-Hans.md)
+
+# Getting started
+
+This page walks you through the whole journey once, in order. Each step links to a detailed guide. New words are explained in [Concepts and glossary](concepts.md).
+
+https://github.com/user-attachments/assets/10c760e0-1e1f-45a6-811d-98bb4be90afa
+
+![FinTether architecture](architecture.png)
+
+## What you will end up with
+
+- A **gateway** on a server, reachable at an address such as `https://gw.example.com:8788`.
+- One **device** (your Mac or Linux computer) paired to it and connected, sharing one folder for reading and one for writing.
+- An **agent** (Cursor, Codex, or your own) that can read files in that folder, and that asks you before it writes.
+
+## What you need
+
+| | For a local trial | For a real setup |
+|---|---|---|
+| Gateway machine | Your Linux or Mac computer | A Linux server or cloud VM with a public IP address |
+| Domain name | Not needed (`localhost`) | A name you control, such as `gw.example.com` |
+| TLS certificate | A test certificate the repo script makes for you | A real one, for example free from Let's Encrypt ([how](gateway-setup.md#2-get-a-tls-certificate)) |
+| Device | The same computer | Any Mac (Apple silicon) or Linux computer. Windows is not supported yet. |
+| Agent | Cursor, Codex, or `curl` | Same |
+| Programs | `fintether-gateway`, `fintetherd`, and a copy of this repository (for two helper scripts) | Same |
+
+**Getting the programs:** When a release is published, use the [Releases page](https://github.com/finogeeks/fintether/releases) or the install scripts at the repository root.
+
+| Component | Install |
+|---|---|
+| **fintetherd** (Mac arm64 or Linux x64) | Recommended: `VER=0.1.0` and `curl -fsSL .../v${VER}/install.sh \| env FINTETHER_VERSION=${VER} sh` ([fintetherd.md](fintetherd.md)); `main` URL is a convenience only |
+| **gateway + CLI** (Linux x64/arm64) | Download `install-gateway.sh`, read it, then `sudo sh install-gateway.sh` (not `curl \| sh`) — [gateway-setup.md](gateway-setup.md) |
+
+Installers verify the archive against the single matching line in `SHA256SUMS` from the same release (detects download corruption; **not** a substitute for trusting a compromised release). A local `FINTETHER_DOWNLOAD_BASE` mirror is only as trustworthy as the `SHA256SUMS` file in that folder. Binaries are **unsigned**. Windows device installs are on hold.
+
+For a **production Standard gateway**, prefer the musl **gateway tarballs** or `install-gateway.sh` (not the Docker image). Hosted assets also include gateway Docker images, Linux x64 `fintetherd`, and (after attach) macOS arm64 `fintetherd` — see [releasing.md](releasing.md). Until a release exists, follow [Build from source](build-from-source.md).
+
+## Try it on one computer first
+
+This trial runs the gateway, the device and the agent on one Linux or Mac computer, with a throw-away test certificate. It takes about 15 minutes and teaches you every step you will repeat on a real server. Run the commands from the root of your copy of this repository.
+
+### 1. Make a test certificate
+
+```sh
+export FT="$HOME/fintether-trial"        # a fresh folder just for this trial
+mkdir -p -m 700 "$FT"
+bash scripts/gen-test-tls.sh "$FT/tls"
+```
+
+This creates a private test certificate authority (`ca.pem`) and a certificate for `localhost`. Only programs you tell about `ca.pem` will trust it, which is fine for a trial.
+
+### 2. Start the gateway
+
+```sh
+fintether-gateway \
+  --owner-origin https://localhost:8788 \
+  --http-bind 127.0.0.1:8788 \
+  --owner-setup-bind 127.0.0.1:8790 \
+  --data-dir "$FT/gateway-data" \
+  --tls-cert "$FT/tls/fullchain.pem" --tls-key "$FT/tls/privkey.pem"
+```
+
+Leave it running in this terminal. What the options mean:
+
+- `--owner-origin https://localhost:8788` is the exact address everyone will use. It also switches on the secure Standard mode.
+- `--http-bind 127.0.0.1:8788` is where the main HTTPS listener runs (this computer only, for the trial).
+- `--owner-setup-bind 127.0.0.1:8790` is where the one-time password setup page runs.
+- `--data-dir` is where the gateway keeps its state. `--tls-cert` / `--tls-key` are the certificate files from step 1.
+
+### 3. Choose your owner password
+
+Open **http://127.0.0.1:8790/setup** in a browser on this computer. Choose a password of at least 15 characters. This page works only once.
+
+Then open **https://localhost:8788/owner** and sign in. Your browser will warn about the test certificate; continue only for this trial (or import `$FT/tls/ca.pem` into a separate browser profile).
+
+### 4. Pair the device
+
+On the owner page, go to **Devices → Create pairing code**. Then, in a second terminal:
+
+```sh
+export FT="$HOME/fintether-trial"
+export FINTETHER_TLS_CA_FILE="$FT/tls/ca.pem"    # trust the test certificate (trial only)
+mkdir -p -m 700 "$FT/device"
+fintetherd pair --data-dir "$FT/device"
+```
+
+Answer the three questions: gateway address `https://localhost:8788`, the pairing code (typing is hidden), and `yes` if the account shown is yours. You should see `Paired.`
+
+### 5. Choose what the device shares, and connect
+
+```sh
+mkdir -p -m 700 "$FT/read" "$FT/write"
+echo "hello from my device" > "$FT/read/hello.txt"
+printf '%s\n' '{"default":"deny","tiers":{"read":"allow","write":"allow"}}' > "$FT/policy.json"
+chmod 600 "$FT/policy.json"
+
+fintetherd connect --data-dir "$FT/device" \
+  --read-root "$FT/read" --write-root "$FT/write" --policy-file "$FT/policy.json"
+```
+
+Expect `Owner-authenticated WSS connected`. Leave it running. The **Devices** page now shows the device online.
+
+### 6. Connect an agent
+
+Pick one: [Cursor](connect-an-agent.md#cursor-desktop-and-cursor-cli), [Codex CLI](connect-an-agent.md#codex-cli), or [any MCP client / curl](connect-an-agent.md#any-other-mcp-client). For the trial, use `https://localhost:8788` as the gateway address and point the agent at your test CA (each section says how).
+
+### 7. Ask the agent to work
+
+Ask your agent: *"Use the fintether tools: list my devices, then read hello.txt on my device."* It calls `list_devices`, then `call_device_tool` with `fs_read`, and gets `hello from my device`.
+
+Then ask it to write `note.txt`. The agent receives an approval link. Open it while signed in as owner and click **Approve**. The file appears in `$FT/write`.
+
+### Clean up
+
+Stop both programs with Ctrl-C and delete `$FT`.
+
+## Do it for real
+
+| Step | Guide |
+|---|---|
+| 1. Get a domain name and a TLS certificate, open one port, run the gateway as a service | [Set up the gateway](gateway-setup.md) |
+| 2. Create the owner account through an SSH tunnel | [gateway-setup § 5](gateway-setup.md#5-create-the-owner-account) |
+| 3. Install `fintetherd` on the device, pair it, run it in the background | [fintetherd guide](fintetherd.md) |
+| 4. Add FinShield on the device (recommended) | [Use FinShield](finshield.md) |
+| 5. Register and connect your agent | [Connect an agent](connect-an-agent.md) |
+| 6. Approve writes, revoke access, read the audit log | [Pairing and approvals](pairing-and-approvals.md) |
+| Later: update | [Updating](updating.md) |
+
+## When something goes wrong
+
+The most common first-time problems:
+
+| You see | Why | Fix |
+|---|---|---|
+| Gateway exits with `FINTETHER_ADMIN_TOKEN must be set` | You started it without `--owner-origin`, so it tried the old developer mode | Add `--owner-origin https://your-host:port` |
+| `host_mismatch` or `post_origin_missing_or_mismatch` in the gateway log | The address you used is not exactly the owner origin | Use the same scheme, host and port everywhere |
+| `forwarded_header_forbidden` (403) | A reverse proxy or Cloudflare's orange cloud is in front of the gateway | Connect directly; set Cloudflare DNS to "DNS only" (grey cloud) |
+| Device: TLS / certificate error | Private or test certificate | Set `FINTETHER_TLS_CA_FILE` to the CA file on `pair` and `connect` |
+| `fintetherd connect` refuses the policy file | `policy.json` is readable by others | `chmod 600 policy.json` |
+| Agent gets `device_offline` | `fintetherd connect` is not running | Start it again |
+| Approve fails | Your password is more than 15 minutes old | Use **Verify password again** on `/owner`, then retry |
+
+More: [gateway-setup § Troubleshooting](gateway-setup.md#troubleshooting).

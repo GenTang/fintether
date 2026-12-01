@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "fintether": {
+      "type": "http",
+      "url": "http://127.0.0.1:8789/mcp",
+      "auth": {
+        "bearer": "demo-mcp-token-for-remote-control-stack"
+      }
+    }
+  }
+}

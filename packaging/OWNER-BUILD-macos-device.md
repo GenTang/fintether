@@ -1,0 +1,85 @@
+# macOS arm64 device archive (owner build)
+
+**Not built on GitHub Actions.** Maintainer builds on native **Apple silicon** after the hosted hybrid release workflow creates a draft at a pinned commit SHA.
+
+## Preconditions
+
+1. Hosted preparation finished: draft release `v<version>` exists, `target_commitish` equals the commit you intend to ship, **draft** (not published).
+2. Check out that **exact** SHA (clean working tree).
+
+## Build
+
+```bash
+cd /path/to/fintether
+git fetch origin
+git checkout <full-40-char-sha>
+
+VERSION="<same as Cargo.toml workspace.package.version>"
+bash scripts/check-release-version.sh "$VERSION"
+
+rustup target add aarch64-apple-darwin
+cargo build --locked --release \
+  -p fintetherd --bin fintetherd \
+  --target aarch64-apple-darwin
+
+mkdir -p dist/macos-attach
+bash scripts/package-release.sh "$VERSION" macos-daemon dist/macos-attach \
+  target/aarch64-apple-darwin/release/fintetherd
+```
+
+`dist/macos-attach/` is listed in `.gitignore`, so the macOS archive from packaging does not count as a dirty tree when you run attach `--dry-run` immediately afterward (same for `__pycache__/` from running release unit tests).
+
+## Attach to the existing draft (default dry-run)
+
+Dry-run is the **default**. You may pass `--dry-run` explicitly (accepted for clarity); omit `--upload`.
+
+```bash
+python3 scripts/attach-macos-draft-release.py \
+  --version "$VERSION" \
+  --sha <full-40-char-sha> \
+  --repo finogeeks/fintether \
+  --mac-archive "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz" \
+  --dry-run
+```
+
+Equivalent without the flag:
+
+```bash
+python3 scripts/attach-macos-draft-release.py \
+  --version "$VERSION" \
+  --sha <full-40-char-sha> \
+  --repo finogeeks/fintether \
+  --mac-archive "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz"
+```
+
+To upload (explicit):
+
+```bash
+python3 scripts/attach-macos-draft-release.py \
+  --version "$VERSION" \
+  --sha <full-40-char-sha> \
+  --repo finogeeks/fintether \
+  --mac-archive "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz" \
+  --upload
+```
+
+The helper refuses wrong SHA/version, non-draft or published releases, dirty trees, and non–Apple-silicon hosts. It downloads only `SHA256SUMS` from the draft (not the hosted docker/linux payloads), validates that the sums file lists exactly the hosted payloads, preserves hosted hash lines, adds or replaces only the macOS archive line, and uploads the Mac archive plus the refreshed `SHA256SUMS`.
+
+## Install on a Mac (optional, user-local)
+
+To try the archive on an Apple silicon Mac without the release path, use the review installer
+(user-local, no LaunchAgent, reversible). See [device/README.md](device/README.md).
+
+```bash
+bash packaging/device/macos/install.sh "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz"
+bash "$HOME/Library/Application Support/FinTether/uninstall-macos.sh"
+
+# Isolated-HOME install/uninstall smoke:
+bash scripts/packaging-install-smoke-macos.sh "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz"
+```
+
+## Limitations
+
+- **Unsigned / unnotarized** — Gatekeeper may warn on first open.
+- No in-app auto-updater in this release path.
+- Windows device installers ([device/windows/](device/windows/)) are **held / deferred**; review only.

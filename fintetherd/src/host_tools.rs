@@ -1,0 +1,421 @@
+use async_trait::async_trait;
+use fintether_agent::hosts::ToolProvider;
+use fintether_protocol::tool::{ToolCallRequest, ToolDescriptor, ToolIntent};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use tokio::sync::watch;
+
+pub struct HostToolProvider {
+    pub read_root: crate::safe_fs::RootDir,
+    pub sandbox_root: crate::safe_fs::RootDir,
+    pub finsafe_fs: Option<std::sync::Arc<crate::finsafe::FinSafeFsContext>>,
+    /// Device-selected execution backend label (`finsafe` when FinSafe FS wrapping is active).
+    pub selected_backend: Option<String>,
+}
+
+pub struct HostApprovalDetail {
+    pub provider: HostToolProvider,
+}
+
+impl HostToolProvider {
+    pub fn approval_summary(
+        &self,
+        request: &fintether_protocol::tool::ToolCallRequest,
+    ) -> Option<String> {
+        let rel = request.arguments.get("path").and_then(|v| v.as_str())?;
+        let resolved = match request.tool.as_str() {
+            "fs_read" | "fs_list" => self.read_root.display_path(rel).ok(),
+            "fs_write" | "fs_delete" => self.sandbox_root.display_path(rel).ok(),
+            _ => return None,
+        }?;
+        let size = request
+            .arguments
+            .get("content")
+            .and_then(|v| v.as_str())
+            .map(|s| s.len())
+            .or_else(|| {
+                let root = match request.tool.as_str() {
+                    "fs_read" => &self.read_root,
+                    "fs_write" | "fs_delete" => &self.sandbox_root,
+                    _ => return None,
+                };
+                crate::safe_fs::file_size(root, rel)
+                    .ok()
+                    .map(|n| n as usize)
+            });
+        let entry_count = if request.tool == "fs_delete" {
+            crate::safe_fs::list_dir(&self.sandbox_root, rel)
+                .ok()
+                .map(|v| v.len().to_string())
+        } else {
+            None
+        };
+        Some(format!(
+            "tool={} caller=call:{} target={} size={}{}",
+            request.tool,
+            request.call_id,
+            resolved.display(),
+            size.map(|n| n.to_string()).unwrap_or_else(|| "?".into()),
+            entry_count
+                .map(|n| format!(" entries={n}"))
+                .unwrap_or_default()
+        ))
+    }
+}
+
+impl fintether_agent::hosts::ApprovalDetail for HostApprovalDetail {
+    fn approval_summary(
+        &self,
+        request: &fintether_protocol::tool::ToolCallRequest,
+    ) -> Option<String> {
+        self.provider.approval_summary(request)
+    }
+}
+
+impl HostToolProvider {
+    pub fn new(read_root: PathBuf, sandbox_root: PathBuf) -> anyhow::Result<Self> {
+        Ok(Self {
+            read_root: crate::safe_fs::RootDir::open(&read_root)?,
+            sandbox_root: crate::safe_fs::RootDir::open(&sandbox_root)?,
+            finsafe_fs: None,
+            selected_backend: None,
+        })
+    }
+}
+
+#[async_trait]
+impl ToolProvider for HostToolProvider {
+    async fn list_tools(&self) -> anyhow::Result<Vec<ToolDescriptor>> {
+        Ok(vec![
+            ToolDescriptor {
+                name: "surface_info".into(),
+                description: "Host surface facts (hostname, OS, uptime)".into(),
+                intent: ToolIntent::Read,
+                input_schema: json!({}),
+                long_running: false,
+            },
+            ToolDescriptor {
+                name: "fs_list".into(),
+                description: "List directory under read_root".into(),
+                intent: ToolIntent::Read,
+                input_schema: json!({
+                    "type": "object",
+                    "properties": { "path": { "type": "string", "default": "." } },
+                }),
+                long_running: false,
+            },
+            ToolDescriptor {
+                name: "fs_read".into(),
+                description: "Read small text file under read_root".into(),
+                intent: ToolIntent::Read,
+                input_schema: json!({
+                    "type": "object",
+                    "properties": { "path": { "type": "string" } },
+                    "required": ["path"],
+                }),
+                long_running: false,
+            },
+            ToolDescriptor {
+                name: "fs_write".into(),
+                description: "Write file in sandbox".into(),
+                intent: ToolIntent::Write,
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "path": { "type": "string" },
+                        "content": { "type": "string" },
+                    },
+                    "required": ["path", "content"],
+                }),
+                long_running: false,
+            },
+            ToolDescriptor {
+                name: "fs_delete".into(),
+                description: "Delete file in sandbox".into(),
+                intent: ToolIntent::Destructive,
+                input_schema: json!({
+                    "type": "object",
+                    "properties": { "path": { "type": "string" } },
+                    "required": ["path"],
+                }),
+                long_running: false,
+            },
+        ])
+    }
+
+    async fn call_tool(
+        &self,
+        request: &ToolCallRequest,
+        cancel: watch::Receiver<bool>,
+    ) -> anyhow::Result<Value> {
+        let started = std::time::Instant::now();
+        match request.tool.as_str() {
+            "surface_info" => {
+                let mut val = json!({
+                    "hostname": hostname::get()
+                        .map(|h| h.to_string_lossy().into_owned())
+                        .unwrap_or_else(|_| "unknown".into()),
+                    "os": std::env::consts::OS,
+                    "arch": std::env::consts::ARCH,
+                    "uptime_secs": uptime_secs(),
+                });
+                if let Some(sel) = &self.selected_backend {
+                    let exec = crate::finsafe::exec_meta_builtin(
+                        sel,
+                        started.elapsed().as_millis() as u64,
+                    );
+                    if let Some(obj) = val.as_object_mut() {
+                        obj.insert(
+                            "__fintether_exec".into(),
+                            serde_json::to_value(exec).unwrap_or(json!({})),
+                        );
+                    }
+                }
+                return Ok(val);
+            }
+            "fs_list" => {
+                let rel = request
+                    .arguments
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(".");
+                crate::safe_fs::normalize_relative(rel).map_err(|e| anyhow::anyhow!("{e}"))?;
+                if let Some(fs) = &self.finsafe_fs {
+                    let (names, out) = fs.list_dir(&self.read_root, rel, cancel).await?;
+                    let mut val = json!({ "path": rel, "entries": names });
+                    fs.attach_exec(
+                        &mut val,
+                        &out,
+                        &format!("fs_list {rel}"),
+                        started.elapsed().as_millis() as u64,
+                    );
+                    return Ok(val);
+                }
+                let names = crate::safe_fs::list_dir(&self.read_root, rel)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                Ok(json!({ "path": rel, "entries": names }))
+            }
+            "fs_read" => {
+                let rel = request
+                    .arguments
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("path required"))?;
+                crate::safe_fs::normalize_relative(rel).map_err(|e| anyhow::anyhow!("{e}"))?;
+                if let Some(fs) = &self.finsafe_fs {
+                    let (content, out) = fs.read_file(&self.read_root, rel, cancel).await?;
+                    let mut val = json!({ "path": rel, "content": content });
+                    fs.attach_exec(
+                        &mut val,
+                        &out,
+                        &format!("fs_read {rel}"),
+                        started.elapsed().as_millis() as u64,
+                    );
+                    return Ok(val);
+                }
+                let content = crate::safe_fs::read_capped(&self.read_root, rel)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                Ok(json!({ "path": rel, "content": content }))
+            }
+            "fs_write" => {
+                let rel = request
+                    .arguments
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("path required"))?;
+                let content = request
+                    .arguments
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                crate::safe_fs::normalize_relative(rel).map_err(|e| anyhow::anyhow!("{e}"))?;
+                if let Some(fs) = &self.finsafe_fs {
+                    let out = fs
+                        .write_file(&self.sandbox_root, rel, content, cancel)
+                        .await?;
+                    let mut val = json!({ "path": rel, "bytes": content.len() });
+                    fs.attach_exec(
+                        &mut val,
+                        &out,
+                        &format!("fs_write {rel}"),
+                        started.elapsed().as_millis() as u64,
+                    );
+                    return Ok(val);
+                }
+                crate::safe_fs::write_nofollow(&self.sandbox_root, rel, content.as_bytes())
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                Ok(json!({ "path": rel, "bytes": content.len() }))
+            }
+            "fs_delete" => {
+                let rel = request
+                    .arguments
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("path required"))?;
+                let trimmed = rel.trim();
+                if trimmed.is_empty() || trimmed == "." || trimmed == "/" {
+                    anyhow::bail!("refusing to delete sandbox root");
+                }
+                let norm =
+                    crate::safe_fs::normalize_relative(rel).map_err(|e| anyhow::anyhow!("{e}"))?;
+                if norm.as_os_str().is_empty() {
+                    anyhow::bail!("refusing to delete sandbox root");
+                }
+                if let Some(fs) = &self.finsafe_fs {
+                    let out = fs.delete_path(&self.sandbox_root, rel, cancel).await?;
+                    let mut val = json!({ "path": rel, "deleted": true });
+                    fs.attach_exec(
+                        &mut val,
+                        &out,
+                        &format!("fs_delete {rel}"),
+                        started.elapsed().as_millis() as u64,
+                    );
+                    return Ok(val);
+                }
+                crate::safe_fs::delete_path(&self.sandbox_root, rel)
+                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+                Ok(json!({ "path": rel, "deleted": true }))
+            }
+            other => anyhow::bail!("unknown tool {other}"),
+        }
+    }
+}
+
+fn uptime_secs() -> u64 {
+    #[cfg(unix)]
+    {
+        if let Ok(text) = std::fs::read_to_string("/proc/uptime") {
+            if let Some(sec) = text.split_whitespace().next() {
+                if let Ok(f) = sec.parse::<f64>() {
+                    return f as u64;
+                }
+            }
+        }
+    }
+    0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+    use tokio::sync::watch;
+
+    #[test]
+    fn normalize_dot_existing_file() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let root = crate::safe_fs::RootDir::open(tmp.path())?;
+        std::fs::write(tmp.path().join("f.txt"), "hi")?;
+        let content = crate::safe_fs::read_capped(&root, "f.txt")?;
+        assert_eq!(content, "hi");
+        Ok(())
+    }
+
+    #[test]
+    fn normalize_named_relative() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let read_root = tmp.path().join("read_root");
+        std::fs::create_dir_all(&read_root)?;
+        let root = crate::safe_fs::RootDir::open(&read_root)?;
+        std::fs::write(read_root.join("a.txt"), "abc")?;
+        let content = crate::safe_fs::read_capped(&root, "a.txt")?;
+        assert_eq!(content, "abc");
+        Ok(())
+    }
+
+    #[test]
+    fn read_under_absolute_root_path() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let abs = std::fs::canonicalize(tmp.path())?;
+        let root = crate::safe_fs::RootDir::open(&abs)?;
+        std::fs::write(abs.join("x.txt"), "abs")?;
+        let content = crate::safe_fs::read_capped(&root, "x.txt")?;
+        assert_eq!(content, "abs");
+        Ok(())
+    }
+
+    #[test]
+    fn write_new_nested_under_root() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let sandbox = tmp.path().join("sandbox");
+        let root = crate::safe_fs::RootDir::open(&sandbox)?;
+        crate::safe_fs::write_nofollow(&root, "new/nested.txt", b"nested")?;
+        assert!(sandbox.join("new/nested.txt").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn normalize_rejects_parent_escape() {
+        let err = crate::safe_fs::normalize_relative("../escape.txt").unwrap_err();
+        assert!(err.to_string().contains("escapes root"));
+    }
+
+    #[tokio::test]
+    #[cfg(unix)]
+    async fn fs_write_rejects_dangling_symlink() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let outside = tmp.path().join("outside");
+        let sandbox = tmp.path().join("sandbox");
+        std::fs::create_dir_all(&outside)?;
+        std::fs::create_dir_all(&sandbox)?;
+        std::os::unix::fs::symlink(outside.join("pwned.txt"), sandbox.join("evil"))?;
+        let provider = HostToolProvider::new(sandbox.clone(), sandbox)?;
+        let req = fintether_protocol::tool::ToolCallRequest {
+            call_id: "s2".into(),
+            tool: "fs_write".into(),
+            arguments: json!({ "path": "evil", "content": "owned" }),
+            intent: fintether_protocol::tool::ToolIntent::Write,
+            deadline_unix_ms: None,
+            tenant: None,
+            caller_user_id: None,
+            report_task_on_deny: false,
+        };
+        let (_tx, cancel) = watch::channel(false);
+        let err = provider.call_tool(&req, cancel).await.unwrap_err();
+        assert!(err.to_string().contains("symlink") || err.to_string().contains("outside"));
+        assert!(!outside.join("pwned.txt").exists());
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn fs_read_rejects_fifo() -> anyhow::Result<()> {
+        use std::os::unix::fs::FileTypeExt;
+        let tmp = TempDir::new()?;
+        let root_dir = tmp.path().join("root");
+        std::fs::create_dir_all(&root_dir)?;
+        let root = crate::safe_fs::RootDir::open(&root_dir)?;
+        let fifo = root_dir.join("pipe");
+        std::process::Command::new("mkfifo").arg(&fifo).status()?;
+        assert!(fifo.metadata()?.file_type().is_fifo());
+        let err = crate::safe_fs::read_capped(&root, "pipe").unwrap_err();
+        assert!(
+            err.to_string().contains("not a regular file")
+                || err.to_string().contains("symlink")
+                || err.to_string().contains("special file"),
+            "{err}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn read_rejects_symlink_escape() -> anyhow::Result<()> {
+        let tmp = TempDir::new()?;
+        let root_dir = tmp.path().join("root");
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(&root_dir)?;
+        std::fs::create_dir_all(&outside)?;
+        std::fs::write(outside.join("secret"), "nope")?;
+        std::os::unix::fs::symlink(outside.as_path(), root_dir.join("link"))?;
+        let root = crate::safe_fs::RootDir::open(&root_dir)?;
+        let err = crate::safe_fs::read_capped(&root, "link/secret").unwrap_err();
+        assert!(
+            err.to_string().contains("symlink")
+                || err.to_string().contains("not a directory")
+                || err.to_string().contains("Not a directory"),
+            "{err}"
+        );
+        Ok(())
+    }
+}

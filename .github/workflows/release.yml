@@ -1,0 +1,247 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version matching workspace.package.version in Cargo.toml (for example 0.1.0; no leading v)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Overrides rust-toolchain.toml channel=stable so cargo/rustup use this exact release in Rust jobs.
+  RUSTUP_TOOLCHAIN: 1.100.1
+
+jobs:
+  gateway-docker-amd64:
+    name: Gateway Docker image (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - name: Build and save gateway image
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist/hosted-amd64
+          bash scripts/build-release-docker-image.sh "$RELEASE_VERSION" dist/hosted-amd64 linux/amd64
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: gateway-docker-amd64
+          path: dist/hosted-amd64/fintether-gateway-v${{ inputs.version }}-linux-amd64.docker.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  gateway-docker-arm64:
+    name: Gateway Docker image (linux/arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - name: Build and save gateway image
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist/hosted-arm64
+          bash scripts/build-release-docker-image.sh "$RELEASE_VERSION" dist/hosted-arm64 linux/arm64
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: gateway-docker-arm64
+          path: dist/hosted-arm64/fintether-gateway-v${{ inputs.version }}-linux-arm64.docker.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  gateway-binary-amd64:
+    name: Gateway binary (linux x64, musl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+          targets: x86_64-unknown-linux-musl
+      - name: Build gateway + CLI (musl)
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          AR_x86_64_unknown_linux_musl: ar
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          rustc --version
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cargo build --release --locked \
+            -p fintether-server --bin fintether-gateway \
+            -p fintether-cli --bin fintether-cli \
+            --target x86_64-unknown-linux-musl
+      - name: Package gateway tarball
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          bash scripts/package-release.sh "$RELEASE_VERSION" linux-gateway-x64 dist \
+            target/x86_64-unknown-linux-musl/release/fintether-gateway \
+            target/x86_64-unknown-linux-musl/release/fintether-cli
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: gateway-binary-amd64
+          path: dist/fintether-gateway-v${{ inputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  gateway-binary-arm64:
+    name: Gateway binary (linux arm64, musl)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-unknown-linux-musl
+      - name: Build gateway + CLI (musl)
+        env:
+          CC_aarch64_unknown_linux_musl: musl-gcc
+          AR_aarch64_unknown_linux_musl: ar
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          rustc --version
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cargo build --release --locked \
+            -p fintether-server --bin fintether-gateway \
+            -p fintether-cli --bin fintether-cli \
+            --target aarch64-unknown-linux-musl
+      - name: Package gateway tarball
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          bash scripts/package-release.sh "$RELEASE_VERSION" linux-gateway-arm64 dist \
+            target/aarch64-unknown-linux-musl/release/fintether-gateway \
+            target/aarch64-unknown-linux-musl/release/fintether-cli
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: gateway-binary-arm64
+          path: dist/fintether-gateway-v${{ inputs.version }}-linux-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-daemon-amd64:
+    name: Linux x64 daemon (fintetherd, musl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+          targets: x86_64-unknown-linux-musl
+      - name: Build fintetherd (musl)
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          AR_x86_64_unknown_linux_musl: ar
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          rustc --version
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          cargo build --release --locked \
+            -p fintetherd --bin fintetherd \
+            --target x86_64-unknown-linux-musl
+      - name: Package daemon tarball
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          bash scripts/package-release.sh "$RELEASE_VERSION" linux-daemon dist \
+            target/x86_64-unknown-linux-musl/release/fintetherd
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: linux-daemon-amd64
+          path: dist/fintetherd-v${{ inputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-draft:
+    name: Draft GitHub release (hosted assets)
+    needs:
+      - gateway-docker-amd64
+      - gateway-docker-arm64
+      - gateway-binary-amd64
+      - gateway-binary-arm64
+      - linux-daemon-amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          path: artifacts
+      - name: Collect hosted assets, metadata, checksums
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p release-assets
+          bash scripts/collect-hybrid-release-assets.sh \
+            "$RELEASE_VERSION" \
+            "${{ github.sha }}" \
+            release-assets \
+            artifacts
+          ver="$RELEASE_VERSION"
+          test -f "release-assets/fintether-gateway-v${ver}-linux-amd64.docker.tar"
+          test -f "release-assets/fintether-gateway-v${ver}-linux-arm64.docker.tar"
+          test -f "release-assets/fintether-gateway-v${ver}-linux-x64.tar.gz"
+          test -f "release-assets/fintether-gateway-v${ver}-linux-arm64.tar.gz"
+          test -f "release-assets/fintetherd-v${ver}-linux-x64.tar.gz"
+          test -f release-assets/release-metadata.json
+          test -f release-assets/SHA256SUMS
+          ls -l release-assets
+          cat release-assets/SHA256SUMS
+      - name: Create draft release without a git tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/create-draft-release.py \
+            --version "$RELEASE_VERSION" \
+            --sha "${{ github.sha }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --assets-dir release-assets

@@ -1,0 +1,63 @@
+[workspace]
+resolver = "2"
+members = [
+    "fintether-audit",
+    "fintether-protocol",
+    "fintether-testkit",
+    "fintether-agent",
+    "fintether-server",
+    "fintetherd",
+    "fintether-cli",
+    "fintether-integration",
+    "fintether-runtime",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.76"
+license = "Apache-2.0"
+repository = "https://github.com/finogeeks/fintether"
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+ed25519-dalek = { version = "2", features = ["rand_core", "serde"] }
+futures = "0.3"
+hex = "0.4"
+parking_lot = "0.12"
+rand = "0.8"
+schemars = { version = "0.8", features = ["chrono", "uuid1"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+tungstenite = "0.24"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ulid = { version = "1", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+tokio-rustls = "0.26"
+webpki-roots = "0.26"
+notify = "7"
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "pem", "ring"] }
+x509-parser = "0.16"
+http = "1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+fintether-audit = { path = "fintether-audit" }
+fintether-protocol = { path = "fintether-protocol" }
+fintether-testkit = { path = "fintether-testkit" }
+fintether-agent = { path = "fintether-agent" }
+fintether-server = { path = "fintether-server" }
+
+[profile.release]
+lto = "thin"

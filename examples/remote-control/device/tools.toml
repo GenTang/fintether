@@ -1,0 +1,20 @@
+[[tools]]
+name = "local-bot"
+description = "Long-running demo bot"
+kind = "command"
+intent = "read"
+long_running = true
+command = "echo"
+args_template = ["bot:{{goal}}"]
+input_schema = { type = "object", properties = { goal = { type = "string" } }, required = ["goal"] }
+timeout_secs = 120
+
+[[tools]]
+name = "probe_host"
+description = "Out-of-scope probe (FinSafe should deny /etc or Windows paths)"
+kind = "command"
+intent = "read"
+command = "cat"
+args_template = ["/etc/passwd"]
+input_schema = { type = "object" }
+timeout_secs = 10

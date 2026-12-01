@@ -1,0 +1,78 @@
+[package]
+name = "fintether-server"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+
+[[bin]]
+name = "fintether-gateway"
+path = "src/bin/fintether-gateway.rs"
+
+[features]
+default = []
+# redis presence reserved for FinHub deployment; in-memory only in v1
+
+[dependencies]
+argon2 = "0.5.3"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+url = "2.5"
+subtle = "2.6"
+anyhow.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+clap.workspace = true
+ed25519-dalek.workspace = true
+fintether-protocol.workspace = true
+fintether-audit.workspace = true
+rustls.workspace = true
+webpki-roots.workspace = true
+rustls-pemfile.workspace = true
+tokio-rustls.workspace = true
+notify.workspace = true
+futures.workspace = true
+hex.workspace = true
+hostname = "0.4"
+parking_lot.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tungstenite.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ulid.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+hyper = { workspace = true, features = ["client"] }
+hyper-util = { workspace = true, features = ["server-auto", "tokio"] }
+http.workspace = true
+http-body-util = "0.1"
+rmcp = { version = "3.11", features = ["server", "transport-streamable-http-server"] }
+axum = "0.8.4"
+tokio-util = "0.7.19"
+schemars = "1.2"
+jsonwebtoken = "9.3.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+fintether-runtime = { path = "../fintether-runtime" }
+zip = { version = "2.4", default-features = false, features = ["deflate-flate2", "flate2"] }
+rcgen.workspace = true
+tempfile = "3"
+fintether-testkit.workspace = true
+fintether-agent.workspace = true
+ring = "0.17"
+
+# The in-process A-17 target compiles the paired daemon's source modules.
+[target.'cfg(unix)'.dev-dependencies]
+atty = "0.2"
+jsonschema = { version = "0.26", default-features = false, features = ["resolve-file"] }
+serde_yaml = "0.9"
+toml = "0.8"

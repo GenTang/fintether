@@ -1,0 +1,37 @@
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CDLA-Permissive-2.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "OpenSSL",
+]
+
+filter-noassertion = true
+workarounds = ["ring", "rustls", "unicode-ident"]
+
+private = { ignore = true }
+
+[ring]
+accepted = ["OpenSSL", "ISC"]
+
+[unicode-ident]
+accepted = ["Unicode-DFS-2016"]
+
+[r-efi.clarify]
+license = "MIT OR Apache-2.0"
+
+[[r-efi.clarify.files]]
+path = "LICENSE-MIT"
+checksum = "b17f9d3291b24f4e0bc2e8701f47f4fb0fd05f63"
+
+[[r-efi.clarify.files]]
+path = "LICENSE-APACHE"
+checksum = "8f73be572b08c1691a90cd47a173ed71720762cb"

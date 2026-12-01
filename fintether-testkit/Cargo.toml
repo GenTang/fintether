@@ -1,0 +1,47 @@
+[package]
+name = "fintether-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+ed25519-dalek.workspace = true
+fintether-agent = { path = "../fintether-agent" }
+fintether-protocol.workspace = true
+parking_lot.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile = "3"
+tokio.workspace = true
+uuid.workspace = true
+serde.workspace = true
+hex.workspace = true
+anyhow.workspace = true
+serde_yaml = "0.9"
+
+[[bin]]
+name = "ftest_echo"
+path = "src/bin/ftest_echo.rs"
+
+[[bin]]
+name = "ftest_sleep"
+path = "src/bin/ftest_sleep.rs"
+
+[[bin]]
+name = "ftest_large"
+path = "src/bin/ftest_large.rs"
+
+[[bin]]
+name = "ftest_tree"
+path = "src/bin/ftest_tree.rs"
+
+[[bin]]
+name = "tiny_mcp_stdio"
+path = "src/bin/tiny_mcp_stdio.rs"
+
+[[bin]]
+name = "finsafe_fake"
+path = "src/bin/finsafe_fake.rs"

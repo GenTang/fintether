@@ -1,0 +1,24 @@
+[package]
+name = "fintether-audit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+fintether-protocol.workspace = true
+notify.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "signal"] }
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tracing-subscriber.workspace = true

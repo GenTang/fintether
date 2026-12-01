@@ -1,0 +1,10 @@
+FinTether
+Copyright 2026 Finogeeks
+
+This product includes software developed as part of the FinTether project.
+See the LICENSE file for the Apache License, Version 2.0, under which
+FinTether is distributed.
+
+Third-party open source components used in FinTether (including Rust crate
+dependencies and other bundled materials) are listed in THIRD_PARTY_LICENSES.md
+with their respective licenses and attribution notices.

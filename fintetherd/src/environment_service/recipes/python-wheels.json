@@ -1,0 +1,154 @@
+[
+  {
+    "package": "python-pptx",
+    "version": "1.0.2",
+    "filename": "python_pptx-1.0.2-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/python_pptx-1.0.2-py3-none-any.whl",
+    "sha256": "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba",
+    "size": 472788
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-macosx_10_13_universal2.whl",
+    "url": "https://files.pythonhosted.org/packages/52/05/3ef45db776baea068044c799bbba68f3ca00a440c0e930a17c572f3d9639/lxml-6.1.3-cp313-cp313-macosx_10_13_universal2.whl",
+    "sha256": "3a48093cdb058a93af842ede9703520e810b05dcd0fc6d7190a06376c3bfb6bd",
+    "size": 8590357
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-macosx_10_13_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/8c/a5/eee2fc77eee5ea68e4a4334b1def1781a3beaeefd3d98e81b4a38dc447b7/lxml-6.1.3-cp313-cp313-macosx_10_13_x86_64.whl",
+    "sha256": "887c021d9a977cff89cb273047c1352997b772a8908a25c21836861f69b92be1",
+    "size": 4632616
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "url": "https://files.pythonhosted.org/packages/35/42/df27b56848acd29d8a720acc28977911aab36f2a09df4208d5502e887415/lxml-6.1.3-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "sha256": "611a51e61c92f62345a50b0035df6fc0d678f9299f33728826d831598862f59d",
+    "size": 4936186
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/ab/8d/8a7b91df0b54d09d25f5f44885d6b3e0a6d6643a8c070191580318d20c42/lxml-6.1.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "sha256": "b477912f42c5c33405a10c759d22f80cf5af043ae02d95b9d8e5e5bc555739ed",
+    "size": 5093324
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl",
+    "url": "https://files.pythonhosted.org/packages/c6/7e/8f340ddcd43790332fb0de8a26628d571a492da3300cd191821698407c96/lxml-6.1.3-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl",
+    "sha256": "5cffe18571ccc51d742cd08cbb3f8b756de9311d18c7ea98f5d92f37b8fb60c2",
+    "size": 4998850
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/ac/7d/8bf1fd8bae8247743968bb76d027a1ac5bd2c4b44495fba6a71b30d10706/lxml-6.1.3-cp313-cp313-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "d85dfab42dd672f87a7f76e9de7172962aee69fa12044f0d6e1a23cbd53fb80e",
+    "size": 5232385
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux_2_31_armv7l.whl",
+    "url": "https://files.pythonhosted.org/packages/5f/e1/8e5fd8ddc8c7d685badb0f2db149e3c9da84eefc2827c01c658df2c4e3cb/lxml-6.1.3-cp313-cp313-manylinux_2_31_armv7l.whl",
+    "sha256": "febd35ef45f603c2d74b74655efdbf45e14f55fc0aef4ac82b663ca829b283e0",
+    "size": 4707227
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-manylinux_2_38_riscv64.manylinux_2_39_riscv64.whl",
+    "url": "https://files.pythonhosted.org/packages/7a/7e/00041382a11be40a88bf405ebff11c8efabd3de79f2691e1638b1c47a8a0/lxml-6.1.3-cp313-cp313-manylinux_2_38_riscv64.manylinux_2_39_riscv64.whl",
+    "sha256": "a43b3bdf11e477dc7770609d3477316f974354dfc8425d596f64f471cc8daf6e",
+    "size": 5240208
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/c0/28/e46a7702bd95e9043291f7c3539b6184cba66f96cea9936f20939b284eeb/lxml-6.1.3-cp313-cp313-win_amd64.whl",
+    "sha256": "e477aca0bc0d19f3b4ae9e4f2a1cfd687c31bf772d78734910658186b40b2477",
+    "size": 4004091
+  },
+  {
+    "package": "lxml",
+    "version": "6.1.3",
+    "filename": "lxml-6.1.3-cp313-cp313-win_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/8a/1d/154c78e20479a43916e63f19cb720d83f44f024b03228be44c92d9a97b24/lxml-6.1.3-cp313-cp313-win_arm64.whl",
+    "sha256": "b1cc980905221a5d8b3c476330730b3adb40ff80add71ffbdb6215ba055656f1",
+    "size": 3665468
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-macosx_10_13_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/08/bc/578ab2eaa04705a8978bd9be0fe15c3d43a8fc95097c4f7e39540e79e4fa/pillow-13.0.0-cp313-cp313-macosx_10_13_x86_64.whl",
+    "sha256": "ef5fe6b7db3f501c56000ba8fe7c7e1a35ca1d45824fbeb95a67daa85cff4dbe",
+    "size": 5568469
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-macosx_11_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/98/c8/ccede3dcc4f274b80fb49199eed1ef34ba05566c8b71976b9d1f111da2e3/pillow-13.0.0-cp313-cp313-macosx_11_0_arm64.whl",
+    "sha256": "f11a3c1358bb3c68012a7b1f41b223c3db9f7bfde90b481df028cfe1c3363313",
+    "size": 4852187
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "url": "https://files.pythonhosted.org/packages/fb/3c/cd0770e96d20bfd990db024bcbd43897ff3e88da1f4782cf90ea231b1d4f/pillow-13.0.0-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    "sha256": "19b66ca0a4d25cc0200b381ce824c7ea090db61427315e73cfb05dbf1b35c369",
+    "size": 6515908
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/ef/fe/f5cdaa2d1c4086e757430f368c271a58ee29cfe7378e7ae7b9d964015c25/pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "sha256": "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582",
+    "size": 7142544
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/d7/ed/1b16fb66a37e1b9e41370b93b2c614c7da761a5b2a41dc333f7af4639962/pillow-13.0.0-cp313-cp313-win_amd64.whl",
+    "sha256": "9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42",
+    "size": 7284777
+  },
+  {
+    "package": "Pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-win_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/87/7d/8d02eba9f7ecc87f8e90f731e032cc4773802f2a843763afd0c66a535ff4/pillow-13.0.0-cp313-cp313-win_arm64.whl",
+    "sha256": "40a266371ece581e5de13b6635ef78d7487824af80561b6ca27694a88c19bc0f",
+    "size": 2698826
+  },
+  {
+    "package": "XlsxWriter",
+    "version": "3.3.4",
+    "filename": "xlsxwriter-3.3.4-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/a4/f4/42d98147a0e3e2ae905a1c51bd6fcac1e551e4223b35fbf5d9769f59ffb6/xlsxwriter-3.3.4-py3-none-any.whl",
+    "sha256": "da62fecb24fdd0f003c874c86109b9e1245ae89533052745ab85a085eb2b04d7",
+    "size": 192178
+  },
+  {
+    "package": "typing_extensions",
+    "version": "4.16.0",
+    "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+    "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "size": 45571
+  }
+]

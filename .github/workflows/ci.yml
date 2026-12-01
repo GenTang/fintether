@@ -1,0 +1,221 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - "**/*.png"
+      - "**/*.jpg"
+      - "**/*.jpeg"
+      - "**/*.gif"
+      - "**/*.svg"
+      - "**/*.webp"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - "**/*.png"
+      - "**/*.jpg"
+      - "**/*.jpeg"
+      - "**/*.gif"
+      - "**/*.svg"
+      - "**/*.webp"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt-clippy-test:
+    name: fmt, clippy, test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            targets: "x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
+          - os: macos-latest
+            targets: "x86_64-apple-darwin aarch64-apple-darwin"
+          - os: windows-latest
+            targets: "x86_64-pc-windows-msvc"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Ubuntu deps (FinSafe)
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y zstd bubblewrap
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets
+      - name: test workspace (no e2e binaries)
+        shell: bash
+        run: |
+          cargo build -p fintether-testkit --bin ftest_sleep --bin ftest_tree
+          ext=""
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            ext=".exe"
+          fi
+          install_testkit_bin() {
+            local out_name="$1" dest_name="$2"
+            local dest="target/debug/${dest_name}${ext}"
+            if [[ -x "$dest" || -f "$dest" ]]; then
+              return 0
+            fi
+            local src
+            src=$(find target/debug/build/fintether-testkit \( -path "*/out/${out_name}" -o -path "*/out/${out_name}.exe" \) -type f 2>/dev/null | sort | tail -1)
+            if [[ -n "$src" ]]; then
+              cp "$src" "$dest"
+              chmod +x "$dest" 2>/dev/null || true
+            fi
+          }
+          install_testkit_bin ftest_sleep ftest_sleep
+          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep${ext}" >> "$GITHUB_ENV"
+          install_testkit_bin ftest_tree ftest_tree
+          echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree${ext}" >> "$GITHUB_ENV"
+          # After install-finsafe (integration job), set FINSAFE_COMPILE_TEST_BIN and
+          # FINSAFE_COMPILE_TEST_REQUIRED=1 if generated_policies_compile_on_real_finsafe_when_present
+          # should fail closed in CI.
+          cargo test --workspace --exclude fintether-integration
+      - name: integration e2e (spawns real binaries)
+        shell: bash
+        env:
+          FINTETHER_E2E_TEST_TIMEOUT_SECS: "180"
+        run: |
+          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
+            chmod +x scripts/prepare-linux-cgroup-finsafe.sh
+            bash scripts/prepare-linux-cgroup-finsafe.sh
+          fi
+          cargo build -p fintether-server --bin fintether-gateway
+          cargo build -p fintetherd --bin fintetherd
+          cargo build -p fintether-cli --bin fintether-cli
+          cargo build -p fintether-testkit --bin ftest_echo --bin ftest_sleep --bin ftest_large --bin tiny_mcp_stdio --bin finsafe_fake
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            cargo build -p fintether-testkit --bin ftest_tree
+          fi
+          ext=""
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            ext=".exe"
+          fi
+          install_bin() {
+            local pkg="$1" out_name="$2" dest_name="$3"
+            local dest="target/debug/${dest_name}${ext}"
+            if [[ -x "$dest" ]]; then
+              return 0
+            fi
+            local src
+            src=$(find "target/debug/build/${pkg}" \( -path "*/out/${out_name}" -o -path "*/out/${out_name}.exe" \) -type f 2>/dev/null | sort | tail -1)
+            if [[ -n "$src" ]]; then
+              cp "$src" "$dest"
+              chmod +x "$dest" 2>/dev/null || true
+            fi
+          }
+          install_bin fintether-server fintether_gateway fintether-gateway
+          install_bin fintetherd fintetherd fintetherd
+          install_bin fintether-cli fintether_cli fintether-cli
+          for b in fintether-gateway fintetherd fintether-cli ftest_echo ftest_sleep ftest_large tiny_mcp_stdio finsafe_fake; do
+            test -f "target/debug/${b}${ext}" || { echo "missing e2e binary: ${b}"; exit 1; }
+          done
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            test -f "target/debug/ftest_tree${ext}" || { echo "missing e2e binary: ftest_tree"; exit 1; }
+            echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree${ext}" >> "$GITHUB_ENV"
+          fi
+          echo "CARGO_BIN_EXE_fintether-gateway=${{ github.workspace }}/target/debug/fintether-gateway${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_fintetherd=${{ github.workspace }}/target/debug/fintetherd${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_fintether-cli=${{ github.workspace }}/target/debug/fintether-cli${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_echo=${{ github.workspace }}/target/debug/ftest_echo${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_large=${{ github.workspace }}/target/debug/ftest_large${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_tiny_mcp_stdio=${{ github.workspace }}/target/debug/tiny_mcp_stdio${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake${ext}" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+            echo "FINSAFE_BIN=${{ github.workspace }}/target/debug/finsafe_fake${ext}" >> "$GITHUB_ENV"
+            cargo test -p fintether-integration -- --test-threads=1
+          elif [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
+            chmod +x scripts/install-finsafe.sh
+            FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
+            echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
+            echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
+            timeout 2400 cargo test -p fintether-integration -- --test-threads=1
+          else
+            brew install zstd 2>/dev/null || true
+            chmod +x scripts/install-finsafe.sh
+            FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
+            echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
+            echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
+            cargo test -p fintether-integration -- --test-threads=1
+          fi
+      - name: cross-check fintether-agent + fintetherd (Linux aarch64 only)
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu; then
+              break
+            fi
+            sleep $((attempt * 15))
+          done
+          command -v aarch64-linux-gnu-gcc
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check -p fintether-agent -p fintetherd --target aarch64-unknown-linux-gnu
+      - name: cross-check x86_64-apple-darwin (macOS arm64 runner)
+        if: matrix.os == 'macos-latest'
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo check -p fintether-agent -p fintetherd -p fintether-server -p fintether-audit --target x86_64-apple-darwin
+
+  export-schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo run -p fintether-protocol --bin export-schemas -- fintether-protocol/artifacts
+      - run: test -f fintether-protocol/artifacts/schemas.json
+
+  docker-compose-e2e:
+    name: docker-compose e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: assert default compose has no FINTETHER_COMPOSE_E2E
+        run: chmod +x scripts/check-compose-default.sh && ./scripts/check-compose-default.sh
+      - name: docker compose up --abort-on-container-exit e2e
+        run: chmod +x scripts/docker-compose-e2e.sh && ./scripts/docker-compose-e2e.sh
+
+  remote-control-finclaw-e2e:
+    name: remote-control FinClaw + FinSafe e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: deps (finsafe + finclaw)
+        run: |
+          sudo apt-get update && sudo apt-get install -y zstd bubblewrap jq curl openssl
+          chmod +x scripts/install-finsafe.sh scripts/install-finclaw.sh scripts/remote-control-finclaw-e2e.sh
+          chmod +x scripts/prepare-linux-cgroup-finsafe.sh
+      - name: cgroup v2 delegation (FinSafe)
+        run: bash scripts/prepare-linux-cgroup-finsafe.sh
+      - name: build fintetherd for e2e
+        run: cargo build -p fintetherd --bin fintetherd
+      - name: remote-control scenario
+        env:
+          FINSAFE_HELPER_ALLOWED_CGROUP_ROOT: /sys/fs/cgroup/finsafe.slice
+        run: ./scripts/remote-control-finclaw-e2e.sh

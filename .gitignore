@@ -1,0 +1,23 @@
+/target/
+**/*.rs.bk
+*.pem
+*.key
+/fintetherd-data/
+/.env
+.idea/
+.vscode/
+*.log
+fintether-integration/**/audit.jsonl
+fintether-integration/gateway-data/
+fintether-integration/fintetherd-data/
+gateway-data/
+.finclaw-bin/
+.finsafe-bin/
+.finsafe-bin-*/
+
+# Owner Mac hybrid attach: package-release output (see packaging/OWNER-BUILD-macos-device.md)
+/dist/macos-attach/
+
+# Python release-script tests / local runs
+__pycache__/
+*.py[cod]

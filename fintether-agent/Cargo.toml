@@ -1,0 +1,50 @@
+[package]
+name = "fintether-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = ["wss"]
+wss = [
+    "tokio-tungstenite",
+    "tungstenite",
+    "rustls",
+    "rustls-pemfile",
+    "webpki-roots",
+    "x509-parser",
+]
+
+[dependencies]
+url = "2.5"
+anyhow.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+fintether-protocol.workspace = true
+futures.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+ulid.workspace = true
+chrono.workspace = true
+hex.workspace = true
+rand.workspace = true
+tokio-tungstenite = { workspace = true, optional = true }
+tungstenite = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+rustls-pemfile = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
+x509-parser = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+fintether-testkit.workspace = true
+rcgen.workspace = true
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

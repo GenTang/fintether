@@ -1,0 +1,310 @@
+use super::{response, Context, OwnerApp, BODY_LIMIT};
+use crate::tls::ReloadableTls;
+use http_body_util::{BodyExt, Limited};
+use hyper::body::Incoming;
+use hyper::service::service_fn;
+use hyper::{Request, Response, StatusCode};
+use hyper_util::rt::{TokioIo, TokioTimer};
+use std::convert::Infallible;
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::TcpListener;
+use tokio::sync::{watch, Semaphore};
+use tokio::task::JoinSet;
+
+/// Run only the protected owner service. No legacy bearer/admin/device/MCP
+/// listener is started. Both listeners and every connection belong to this run.
+pub async fn run(
+    data_dir: &Path,
+    origin: &str,
+    setup_bind: SocketAddr,
+    public_bind: SocketAddr,
+    tls: Arc<ReloadableTls>,
+) -> anyhow::Result<()> {
+    run_with_operator(data_dir, origin, setup_bind, public_bind, tls, None, None).await
+}
+
+/// Same owner listeners as [`run`], with a custom signer and optional extension hooks.
+pub async fn run_with_operator(
+    data_dir: &Path,
+    origin: &str,
+    setup_bind: SocketAddr,
+    public_bind: SocketAddr,
+    tls: Arc<ReloadableTls>,
+    signer: Option<Arc<dyn crate::gateway_signer::GatewaySigner>>,
+    hooks: Option<Arc<crate::operator_hooks::OperatorHooks>>,
+) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        setup_bind.ip().is_loopback(),
+        "owner setup must bind an explicit loopback address"
+    );
+    #[cfg(unix)]
+    let _console_lock = crate::owner_recovery::lock(data_dir, origin)?;
+    let setup = TcpListener::bind(setup_bind).await?;
+    let public = TcpListener::bind(public_bind).await?;
+    let setup_origin = format!("http://{}", setup.local_addr()?);
+    let owner_path = data_dir.join("owner.sqlite3");
+    let app = Arc::new(match signer {
+        Some(signer) => OwnerApp::open_with_signer(&owner_path, origin, &setup_origin, signer)?,
+        None => OwnerApp::open(&owner_path, origin, &setup_origin)?,
+    });
+    if let Some(hooks) = hooks {
+        app.install_operator_hooks(hooks);
+    }
+    let (_stop, rx) = watch::channel(false);
+    tokio::select! {
+        result=serve(app,setup,public,tls,rx)=>result,
+        result=tokio::signal::ctrl_c()=>{result?;Ok(())},
+    }
+}
+fn validate_setup_listener(listener: &TcpListener) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        listener.local_addr()?.ip().is_loopback(),
+        "setup listener is not loopback"
+    );
+    Ok(())
+}
+pub(super) async fn serve(
+    app: Arc<OwnerApp>,
+    setup: TcpListener,
+    public: TcpListener,
+    tls: Arc<ReloadableTls>,
+    mut stop: watch::Receiver<bool>,
+) -> anyhow::Result<()> {
+    validate_setup_listener(&setup)?;
+    let connections = Arc::new(Semaphore::new(32));
+    let mut tasks = JoinSet::new();
+    loop {
+        tokio::select! {
+            changed=stop.changed()=>{
+                if changed.is_err() || *stop.borrow() {
+                    #[cfg(test)]
+                    tasks.shutdown().await;
+                    return Ok(());
+                }
+            },
+            _=tasks.join_next(),if !tasks.is_empty()=>{},
+            accepted=setup.accept()=>{
+                let (stream,peer)=accepted?;
+                if let Ok(permit)=connections.clone().try_acquire_owned(){
+                    let app=app.clone();tasks.spawn(async move{let _permit=permit;let _=tokio::time::timeout(Duration::from_secs(120),serve_io(stream,app,Context::Setup,peer)).await;});
+                }
+            }
+            accepted=public.accept()=>{
+                let (stream,peer)=accepted?;
+                if let Ok(permit)=connections.clone().try_acquire_owned(){
+                    let app=app.clone();let tls=tls.clone();tasks.spawn(async move{
+                        let _permit=permit;
+                        // Never rely on a proxy header or insecure legacy flag.
+                        if let Ok(Ok(stream))=tokio::time::timeout(Duration::from_secs(5),tls.accept(stream)).await {
+                            serve_io(stream,app,Context::PublicTls,peer).await;
+                        }
+                    });
+                }
+            }
+        }
+    }
+}
+async fn serve_io<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
+    stream: T,
+    app: Arc<OwnerApp>,
+    context: Context,
+    peer: SocketAddr,
+) {
+    let (upgrade_tx, upgrade_rx) = tokio::sync::oneshot::channel();
+    let upgrade_tx = Arc::new(parking_lot::Mutex::new(Some(upgrade_tx)));
+    let session_app = app.clone();
+    let service = service_fn(move |mut req: Request<Incoming>| {
+        let app = app.clone();
+        let upgrade_tx = upgrade_tx.clone();
+        async move {
+            if context == Context::PublicTls && req.uri().path() == "/v1/device/ws" {
+                let mut result = match super::device_ws::upgrade(&app, &req) {
+                    Ok(reply) => {
+                        if let Some(tx) = upgrade_tx.lock().take() {
+                            let _ = tx.send(hyper::upgrade::on(&mut req));
+                            reply
+                        } else {
+                            response(
+                                StatusCode::SERVICE_UNAVAILABLE,
+                                "Upgrade refused.",
+                                "text/plain",
+                            )
+                        }
+                    }
+                    Err(status) => response(status, "Upgrade refused.", "text/plain"),
+                };
+                if result.status() != StatusCode::SWITCHING_PROTOCOLS {
+                    result
+                        .headers_mut()
+                        .insert("connection", "close".parse().unwrap());
+                }
+                result.headers_mut().insert(
+                    "strict-transport-security",
+                    "max-age=31536000".parse().unwrap(),
+                );
+                #[cfg(test)]
+                eprintln!(
+                    "WSS_BOUNDARY upgrade_response_status={}",
+                    result.status().as_u16()
+                );
+                return Ok::<_, Infallible>(result);
+            }
+            let (parts, body) = req.into_parts();
+            let collected = tokio::time::timeout(
+                Duration::from_secs(5),
+                Limited::new(body, BODY_LIMIT).collect(),
+            )
+            .await;
+            let mut result: Response<String> = match collected {
+                Err(_) => response(
+                    StatusCode::REQUEST_TIMEOUT,
+                    "Request timed out.",
+                    "text/plain",
+                ),
+                Ok(Err(_)) => {
+                    response(StatusCode::PAYLOAD_TOO_LARGE, "Body refused.", "text/plain")
+                }
+                Ok(Ok(body)) => match String::from_utf8(body.to_bytes().to_vec()) {
+                    Err(_) => response(StatusCode::BAD_REQUEST, "Invalid UTF-8.", "text/plain"),
+                    Ok(body) => {
+                        app.route(context, peer, Request::from_parts(parts, body))
+                            .await
+                    }
+                },
+            };
+            if context == Context::PublicTls {
+                result.headers_mut().insert(
+                    "strict-transport-security",
+                    "max-age=31536000".parse().unwrap(),
+                );
+            }
+            // Ordinary HTTP still closes immediately. Hyper's global
+            // keep_alive(false) rewrites Connection: Upgrade on HTTP101.
+            result
+                .headers_mut()
+                .insert("connection", "close".parse().unwrap());
+            Ok::<_, Infallible>(result)
+        }
+    });
+    let http = hyper::server::conn::http1::Builder::new()
+        .timer(TokioTimer::new())
+        .header_read_timeout(Duration::from_secs(5))
+        .max_headers(32)
+        .max_buf_size(8192)
+        .keep_alive(true)
+        .serve_connection(TokioIo::new(stream), service)
+        .with_upgrades();
+    if !matches!(
+        tokio::time::timeout(Duration::from_secs(15), http).await,
+        Ok(Ok(()))
+    ) {
+        return;
+    }
+    if let Ok(upgrade) = upgrade_rx.await {
+        if let Ok(Ok(stream)) = tokio::time::timeout(Duration::from_secs(5), upgrade).await {
+            let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+                write_buffer_size: 8192,
+                max_write_buffer_size: 32768,
+                max_message_size: Some(16384),
+                max_frame_size: Some(16384),
+                ..Default::default()
+            };
+            let ws = tokio_tungstenite::WebSocketStream::from_raw_socket(
+                TokioIo::new(stream),
+                tokio_tungstenite::tungstenite::protocol::Role::Server,
+                Some(config),
+            )
+            .await;
+            super::device_ws::session(session_app, ws).await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
+    async fn exchange<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+        mut stream: T,
+        request: &str,
+    ) -> String {
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut bytes = Vec::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            stream.read_to_end(&mut bytes),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        String::from_utf8(bytes).unwrap()
+    }
+    #[tokio::test]
+    async fn actual_loopback_and_tls_are_distinct_failclosed_listeners() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let cert_path = dir.path().join("cert.pem");
+        let key_path = dir.path().join("key.pem");
+        std::fs::write(&cert_path, cert.cert.pem()).unwrap();
+        std::fs::write(&key_path, cert.key_pair.serialize_pem()).unwrap();
+        let tls = Arc::new(crate::tls::ReloadableTls::load(&cert_path, &key_path).unwrap());
+        let setup = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let setup_addr = setup.local_addr().unwrap();
+        let public = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let public_addr = public.local_addr().unwrap();
+        let app = Arc::new(
+            OwnerApp::open(
+                dir.path().join("auth/owner.sqlite3"),
+                &format!("https://localhost:{}", public_addr.port()),
+                &format!("http://{setup_addr}"),
+            )
+            .unwrap(),
+        );
+        let (stop, rx) = watch::channel(false);
+        let task = tokio::spawn(serve(app, setup, public, tls, rx));
+        let request =
+            format!("GET /setup HTTP/1.1\r\nHost: {setup_addr}\r\nConnection: close\r\n\r\n");
+        let reply = exchange(TcpStream::connect(setup_addr).await.unwrap(), &request).await;
+        assert!(reply.starts_with("HTTP/1.1 200"));
+        assert!(reply.contains("name=\"challenge\""));
+        assert!(!reply.contains("set-cookie:"));
+        let spoof=format!("GET /setup HTTP/1.1\r\nHost: {setup_addr}\r\nX-Forwarded-For: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        assert!(
+            exchange(TcpStream::connect(setup_addr).await.unwrap(), &spoof)
+                .await
+                .starts_with("HTTP/1.1 403")
+        );
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(cert.cert.der().clone()).unwrap();
+        let config = rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+        let stream = connector
+            .connect(
+                "localhost".try_into().unwrap(),
+                TcpStream::connect(public_addr).await.unwrap(),
+            )
+            .await
+            .unwrap();
+        let reply = exchange(
+            stream,
+            &format!(
+                "GET /setup HTTP/1.1\r\nHost: localhost:{}\r\nConnection: close\r\n\r\n",
+                public_addr.port()
+            ),
+        )
+        .await;
+        assert!(reply.starts_with("HTTP/1.1 404"));
+        assert!(reply.contains("strict-transport-security:"));
+        let wildcard = TcpListener::bind("0.0.0.0:0").await.unwrap();
+        assert!(validate_setup_listener(&wildcard).is_err());
+        stop.send(true).unwrap();
+        task.await.unwrap().unwrap();
+    }
+}

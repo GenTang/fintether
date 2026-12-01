@@ -1,0 +1,126 @@
+# TEST-ONLY — local / CI integration harness. Not a production deployment.
+# e2e runs only under profile `e2e` (CI / explicit); uses FINTETHER_ADMIN_TOKEN for enrollment.
+# Do not expose this stack on untrusted networks or reuse its secrets in prod.
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: gateway
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
+      - "127.0.0.1:8789:8789"
+    environment:
+      FINTETHER_BIND: "0.0.0.0:8787"
+      FINTETHER_HTTP_BIND: "0.0.0.0:8788"
+      FINTETHER_DATA_DIR: "/var/lib/fintether"
+      FINTETHER_ADMIN_TOKEN: ${FINTETHER_ADMIN_TOKEN:?set FINTETHER_ADMIN_TOKEN to a 32+ char secret}
+      FINTETHER_MCP_BIND: "0.0.0.0:8789"
+      FINTETHER_MCP_TOKENS_JSON: ${FINTETHER_MCP_TOKENS_JSON:?set FINTETHER_MCP_TOKENS_JSON}
+      FINTETHER_TLS_CERT: "/var/lib/fintether/tls/server.pem"
+      FINTETHER_TLS_KEY: "/var/lib/fintether/tls/server.key"
+      FINTETHER_TLS_TRUST_DIR: "/trust"
+      FINTETHER_AUDIT_LOG: "/var/lib/fintether/audit.jsonl"
+    volumes:
+      - gateway-data:/var/lib/fintether
+      - tls-private:/var/lib/fintether/tls
+      - tls-trust:/trust
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8788' 2>/dev/null || exit 1",
+        ]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      FINTETHER_HTTP: "https://gateway:8788"
+      FINTETHER_TLS_CA_FILE: "/tls/ca.pem"
+      FINTETHER_TLS_SERVER_CERT: "/tls/server.pem"
+      FINTETHER_ADMIN_TOKEN: ${FINTETHER_ADMIN_TOKEN}
+    volumes:
+      - device-data-a:/data-a
+      - device-data-b:/data-b
+      - tls-trust:/tls:ro
+      - e2e-ids:/e2e-export
+    command: ["/scripts/docker-init.sh"]
+    restart: "no"
+
+  device-a:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: fintetherd
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      FINTETHER_INSTANCE: "a"
+      FINTETHER_GATEWAY_WS: "wss://gateway:8787"
+      FINTETHER_DATA: "/data"
+      FINTETHER_TLS_CA_FILE: "/data/tls/ca.pem"
+    volumes:
+      - device-data-a:/data
+    command: ["/scripts/docker-fintetherd.sh"]
+    restart: "no"
+
+  device-b:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: fintetherd
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      FINTETHER_INSTANCE: "b"
+      FINTETHER_GATEWAY_WS: "wss://gateway:8787"
+      FINTETHER_DATA: "/data"
+      FINTETHER_TLS_CA_FILE: "/data/tls/ca.pem"
+    volumes:
+      - device-data-b:/data
+    command: ["/scripts/docker-fintetherd.sh"]
+    restart: "no"
+
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: e2e
+    depends_on:
+      - device-a
+      - device-b
+    environment:
+      FINTETHER_HTTP: "https://gateway:8788"
+      FINTETHER_TLS_CA_FILE: "/tls/ca.pem"
+      FINTETHER_ADMIN_TOKEN: ${FINTETHER_ADMIN_TOKEN}
+      FINTETHER_DEVICE_A_ID_FILE: "/ids/device-a.id"
+      FINTETHER_DEVICE_B_ID_FILE: "/ids/device-b.id"
+    volumes:
+      - e2e-ids:/ids:ro
+      - e2e-state:/state
+      - tls-trust:/tls:ro
+    command: ["/scripts/docker-e2e.sh"]
+    restart: "no"
+
+volumes:
+  device-data-a:
+  device-data-b:
+  e2e-ids:
+  e2e-state:
+  gateway-data:
+  tls-private:
+  tls-trust:

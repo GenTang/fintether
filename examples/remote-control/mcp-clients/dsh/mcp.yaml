@@ -1,0 +1,7 @@
+# DSH MCP client — point at the same tether endpoint as FinClaw/Hermes.
+servers:
+  fintether:
+    transport: http
+    url: http://127.0.0.1:8789/mcp
+    headers:
+      Authorization: "Bearer demo-mcp-token-for-remote-control-stack"

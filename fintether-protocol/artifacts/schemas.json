@@ -1,0 +1,2429 @@
+{
+  "approval_decision": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "description": "Canonical §5.6 authorization; only meaningful inside the pinned signed OwnerFrame.",
+    "properties": {
+      "args_digest": {
+        "type": "string"
+      },
+      "call_id": {
+        "type": "string"
+      },
+      "decided_at": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "decision": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      },
+      "expires_at": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "grant_signature": {
+        "description": "Reserved for a later hardened edition. v1 devices ignore these when present (§5.9).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "intent": {
+        "$ref": "#/definitions/ToolIntent"
+      },
+      "nonce": {
+        "type": "string"
+      },
+      "request_id": {
+        "type": "string"
+      },
+      "signer_id": {
+        "description": "Reserved for a later hardened edition. v1 devices ignore these when present (§5.9).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tool": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "args_digest",
+      "call_id",
+      "decided_at",
+      "decision",
+      "device_id",
+      "expires_at",
+      "intent",
+      "nonce",
+      "request_id",
+      "tool"
+    ],
+    "title": "ApprovalDecision",
+    "type": "object"
+  },
+  "delegate_task": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "TaskScope": {
+        "properties": {
+          "egress_allow": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "intent_max": {
+            "$ref": "#/definitions/ToolIntent"
+          },
+          "mandate_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paths_allow": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ticket_id": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools_allow": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "intent_max"
+        ],
+        "type": "object"
+      },
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "bot": {
+        "type": "string"
+      },
+      "call_id": {
+        "type": "string"
+      },
+      "caller_intent": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ToolIntent"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional cloud-declared intent; when absent the device uses the bot tool's declared tier."
+      },
+      "deadline_unix_ms": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "goal": {
+        "type": "string"
+      },
+      "max_steps": {
+        "default": null,
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "scope": {
+        "$ref": "#/definitions/TaskScope"
+      },
+      "v": {
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "bot",
+      "call_id",
+      "deadline_unix_ms",
+      "goal",
+      "scope",
+      "v"
+    ],
+    "title": "DelegateTaskParams",
+    "type": "object"
+  },
+  "device_hello": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "ToolDescriptor": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "default": null
+          },
+          "intent": {
+            "$ref": "#/definitions/ToolIntent"
+          },
+          "long_running": {
+            "default": false,
+            "description": "Async tool: immediate acceptance; result via task envelopes / `get_task`.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "intent",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "connection_count": {
+        "format": "uint64",
+        "minimum": 0.0,
+        "type": "integer"
+      },
+      "device_id": {
+        "type": "string"
+      },
+      "paused_request_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "policy_version": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "public_key": {
+        "type": "string"
+      },
+      "token": {
+        "type": "string"
+      },
+      "tools": {
+        "items": {
+          "$ref": "#/definitions/ToolDescriptor"
+        },
+        "type": "array"
+      },
+      "v": {
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "connection_count",
+      "device_id",
+      "public_key",
+      "token",
+      "tools",
+      "v"
+    ],
+    "title": "DeviceHello",
+    "type": "object"
+  },
+  "device_list_entry": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {
+      "device_id": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "online": {
+        "default": false,
+        "type": "boolean"
+      },
+      "platform": {
+        "type": "string"
+      },
+      "policy_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "device_id",
+      "display_name",
+      "platform"
+    ],
+    "title": "DeviceListEntry",
+    "type": "object"
+  },
+  "device_rename_request": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {
+      "device_id": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "user_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "device_id",
+      "display_name",
+      "user_id"
+    ],
+    "title": "DeviceRenameRequest",
+    "type": "object"
+  },
+  "device_welcome": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "GatewayKey": {
+        "additionalProperties": false,
+        "description": "Public application-key metadata. Current-only receivers reject unsupported transitions.",
+        "properties": {
+          "algorithm": {
+            "type": "string"
+          },
+          "not_after": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "not_before": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "signing_key_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "not_before",
+          "public_key",
+          "signing_key_id",
+          "status",
+          "tenant_id"
+        ],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "device_id": {
+        "type": "string"
+      },
+      "enrolled_user_id": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "gateway_keys": {
+        "items": {
+          "$ref": "#/definitions/GatewayKey"
+        },
+        "type": "array"
+      },
+      "gateway_public_key": {
+        "type": "string"
+      },
+      "heartbeat_interval_secs": {
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": "integer"
+      },
+      "server_time_unix_ms": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "session_nonce": {
+        "type": "string"
+      },
+      "v": {
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "device_id",
+      "gateway_public_key",
+      "heartbeat_interval_secs",
+      "server_time_unix_ms",
+      "session_nonce",
+      "v"
+    ],
+    "title": "DeviceWelcome",
+    "type": "object"
+  },
+  "enroll_request": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {
+      "display_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "one_time_code": {
+        "type": "string"
+      },
+      "platform": {
+        "type": "string"
+      },
+      "public_key_hex": {
+        "type": "string"
+      },
+      "user_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "one_time_code",
+      "platform",
+      "public_key_hex",
+      "user_id"
+    ],
+    "title": "EnrollRequest",
+    "type": "object"
+  },
+  "enroll_response": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {
+      "device_id": {
+        "type": "string"
+      },
+      "device_token": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "gateway_public_key": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "device_id",
+      "device_token",
+      "display_name",
+      "gateway_public_key"
+    ],
+    "title": "EnrollResponse",
+    "type": "object"
+  },
+  "envelope": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "EnvelopePayload": {
+        "oneOf": [
+          {
+            "properties": {
+              "connection_count": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "device_id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "hello"
+                ],
+                "type": "string"
+              },
+              "paused_request_ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "policy_version": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "public_key": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              },
+              "tools": {
+                "items": {
+                  "$ref": "#/definitions/ToolDescriptor"
+                },
+                "type": "array"
+              },
+              "v": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "connection_count",
+              "device_id",
+              "kind",
+              "public_key",
+              "token",
+              "tools",
+              "v"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Gateway → device: prove key possession before session opens.",
+            "properties": {
+              "connection_count": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "device_id": {
+                "type": "string"
+              },
+              "expires_unix_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "issued_unix_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "auth_challenge"
+                ],
+                "type": "string"
+              },
+              "nonce": {
+                "type": "string"
+              },
+              "v": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "connection_count",
+              "device_id",
+              "expires_unix_ms",
+              "issued_unix_ms",
+              "kind",
+              "nonce",
+              "v"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Device → gateway: Ed25519 signature over `hello_proof_signable_bytes`.",
+            "properties": {
+              "connection_count": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "device_id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "auth_proof"
+                ],
+                "type": "string"
+              },
+              "nonce": {
+                "type": "string"
+              },
+              "signature": {
+                "type": "string"
+              },
+              "ts_unix_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "v": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "connection_count",
+              "device_id",
+              "kind",
+              "nonce",
+              "signature",
+              "ts_unix_ms",
+              "v"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "device_id": {
+                "type": "string"
+              },
+              "enrolled_user_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gateway_keys": {
+                "items": {
+                  "$ref": "#/definitions/GatewayKey"
+                },
+                "type": "array"
+              },
+              "gateway_public_key": {
+                "type": "string"
+              },
+              "heartbeat_interval_secs": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "welcome"
+                ],
+                "type": "string"
+              },
+              "server_time_unix_ms": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "session_nonce": {
+                "type": "string"
+              },
+              "v": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "device_id",
+              "gateway_public_key",
+              "heartbeat_interval_secs",
+              "kind",
+              "server_time_unix_ms",
+              "session_nonce",
+              "v"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "heartbeat"
+                ],
+                "type": "string"
+              },
+              "policy_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seq": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "seq"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "error": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/McpError"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": true,
+              "jsonrpc": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "mcp"
+                ],
+                "type": "string"
+              },
+              "method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "params": true,
+              "result": true
+            },
+            "required": [
+              "jsonrpc",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "call_id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "task_progress"
+                ],
+                "type": "string"
+              },
+              "note": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pct": {
+                "default": null,
+                "format": "uint8",
+                "minimum": 0.0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "phase": {
+                "$ref": "#/definitions/TaskProgressPhase"
+              },
+              "seq": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "call_id",
+              "kind",
+              "phase",
+              "seq"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "call_id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "task_result"
+                ],
+                "type": "string"
+              },
+              "local_audit_refs": {
+                "default": [],
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "outputs": {
+                "default": [],
+                "items": true,
+                "type": "array"
+              },
+              "status": {
+                "$ref": "#/definitions/TaskStatus"
+              },
+              "steps_n": {
+                "default": null,
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "summary": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "call_id",
+              "kind",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "error"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "kind",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "GatewayKey": {
+        "additionalProperties": false,
+        "description": "Public application-key metadata. Current-only receivers reject unsupported transitions.",
+        "properties": {
+          "algorithm": {
+            "type": "string"
+          },
+          "not_after": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "not_before": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "signing_key_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "not_before",
+          "public_key",
+          "signing_key_id",
+          "status",
+          "tenant_id"
+        ],
+        "type": "object"
+      },
+      "McpError": {
+        "properties": {
+          "code": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "data": {
+            "default": null
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "TaskProgressPhase": {
+        "enum": [
+          "accepted",
+          "awaiting_approval",
+          "running",
+          "step",
+          "finalizing"
+        ],
+        "type": "string"
+      },
+      "TaskStatus": {
+        "enum": [
+          "succeeded",
+          "failed",
+          "denied",
+          "timed_out",
+          "cancelled",
+          "device_offline"
+        ],
+        "type": "string"
+      },
+      "ToolDescriptor": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "default": null
+          },
+          "intent": {
+            "$ref": "#/definitions/ToolIntent"
+          },
+          "long_running": {
+            "default": false,
+            "description": "Async tool: immediate acceptance; result via task envelopes / `get_task`.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "intent",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "call_id": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      },
+      "payload": {
+        "$ref": "#/definitions/EnvelopePayload"
+      },
+      "seq": {
+        "format": "uint64",
+        "minimum": 0.0,
+        "type": "integer"
+      },
+      "sig": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "ts_unix_ms": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "v": {
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "call_id",
+      "device_id",
+      "payload",
+      "seq",
+      "ts_unix_ms",
+      "v"
+    ],
+    "title": "Envelope",
+    "type": "object"
+  },
+  "environment_call": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "Binding": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "device_id": {
+            "type": "string"
+          },
+          "grant_id": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/definitions/Principal"
+          }
+        },
+        "required": [
+          "client_id",
+          "device_id",
+          "grant_id",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "File": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Operation": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "workspace"
+                ],
+                "type": "string"
+              },
+              "request": {
+                "$ref": "#/definitions/Operation2"
+              }
+            },
+            "required": [
+              "operation",
+              "request"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "discover"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "idempotency_key": {
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "create_workspace"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "operation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "plan"
+                ],
+                "type": "string"
+              },
+              "recipe_id": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "recipe_id",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "idempotency_key": {
+                "type": "string"
+              },
+              "operation": {
+                "enum": [
+                  "prepare"
+                ],
+                "type": "string"
+              },
+              "plan_digest": {
+                "type": "string"
+              },
+              "plan_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "idempotency_key",
+              "operation",
+              "plan_digest",
+              "plan_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "get"
+                ],
+                "type": "string"
+              },
+              "preparation_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "preparation_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "cancel"
+                ],
+                "type": "string"
+              },
+              "preparation_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "preparation_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Operation2": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "inspect"
+                ],
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "put_content"
+                ],
+                "type": "string"
+              },
+              "data_base64": {
+                "type": "string"
+              },
+              "offset": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "size": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "data_base64",
+              "offset",
+              "sha256",
+              "size",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "publish"
+                ],
+                "type": "string"
+              },
+              "base_revision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "files": {
+                "items": {
+                  "$ref": "#/definitions/File"
+                },
+                "type": "array"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "files",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "read_content"
+                ],
+                "type": "string"
+              },
+              "offset": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "offset",
+              "sha256",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "run"
+                ],
+                "type": "string"
+              },
+              "request": {
+                "$ref": "#/definitions/Run"
+              }
+            },
+            "required": [
+              "action",
+              "request"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "get_execution"
+                ],
+                "type": "string"
+              },
+              "execution_id": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "execution_id",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "cancel_execution"
+                ],
+                "type": "string"
+              },
+              "execution_id": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "execution_id",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "list_artifacts"
+                ],
+                "type": "string"
+              },
+              "execution_id": {
+                "type": "string"
+              },
+              "offset": {
+                "format": "uint64",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "execution_id",
+              "offset",
+              "workspace_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Principal": {
+        "additionalProperties": false,
+        "description": "Ownership matches only when all three components are exactly equal. Local-owner identity uses a persisted UUID, not an email or password alias.",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject",
+          "tenant_id"
+        ],
+        "type": "object"
+      },
+      "Run": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "entrypoint": {
+            "type": "string"
+          },
+          "environment_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "args",
+          "entrypoint",
+          "environment_id",
+          "idempotency_key",
+          "revision",
+          "timeout_seconds",
+          "workspace_id"
+        ],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "binding": {
+        "$ref": "#/definitions/Binding"
+      },
+      "expires_at": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "operation": {
+        "$ref": "#/definitions/Operation"
+      },
+      "request_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "binding",
+      "expires_at",
+      "operation",
+      "request_id"
+    ],
+    "title": "Call",
+    "type": "object"
+  },
+  "environment_lease": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "Binding": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "device_id": {
+            "type": "string"
+          },
+          "grant_id": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/definitions/Principal"
+          }
+        },
+        "required": [
+          "client_id",
+          "device_id",
+          "grant_id",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "Principal": {
+        "additionalProperties": false,
+        "description": "Ownership matches only when all three components are exactly equal. Local-owner identity uses a persisted UUID, not an email or password alias.",
+        "properties": {
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject",
+          "tenant_id"
+        ],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "binding": {
+        "$ref": "#/definitions/Binding"
+      },
+      "plan_digest": {
+        "type": "string"
+      },
+      "preparation_id": {
+        "type": "string"
+      },
+      "valid_until": {
+        "description": "Zero revokes. A positive expiry may run LEASE_SKEW_MS past LEASE_MS so a slightly fast gateway clock can renew without extending authority further.",
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "binding",
+      "plan_digest",
+      "preparation_id",
+      "valid_until"
+    ],
+    "title": "Lease",
+    "type": "object"
+  },
+  "environment_reply": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "error_code": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "request_digest": {
+        "type": "string"
+      },
+      "request_id": {
+        "type": "string"
+      },
+      "value": true
+    },
+    "required": [
+      "request_digest",
+      "request_id"
+    ],
+    "title": "Reply",
+    "type": "object"
+  },
+  "key_proof_payload": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "KeyProofPurpose": {
+        "enum": [
+          "enroll",
+          "enroll-confirm",
+          "bootstrap"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "binding": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Must equal the complete purpose-specific expected binding, not a subset. The caller obtains expected values from verified server state/request.",
+        "type": "object"
+      },
+      "gateway_origin": {
+        "type": "string"
+      },
+      "iat": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "public_key_hex": {
+        "type": "string"
+      },
+      "purpose": {
+        "$ref": "#/definitions/KeyProofPurpose"
+      }
+    },
+    "required": [
+      "binding",
+      "gateway_origin",
+      "iat",
+      "public_key_hex",
+      "purpose"
+    ],
+    "title": "KeyProofPayload",
+    "type": "object"
+  },
+  "needs_approval": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "ApprovalTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "args_digest": {
+        "type": "string"
+      },
+      "call_id": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      },
+      "expires_at": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "intent": {
+        "$ref": "#/definitions/ToolIntent"
+      },
+      "long_running": {
+        "type": "boolean"
+      },
+      "nonce": {
+        "type": "string"
+      },
+      "policy_version": {
+        "type": "string"
+      },
+      "request_id": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "target": {
+        "$ref": "#/definitions/ApprovalTarget"
+      },
+      "tool": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "args_digest",
+      "call_id",
+      "device_id",
+      "expires_at",
+      "intent",
+      "long_running",
+      "nonce",
+      "policy_version",
+      "request_id",
+      "summary",
+      "target",
+      "tool"
+    ],
+    "title": "NeedsApproval",
+    "type": "object"
+  },
+  "pair_confirm_request": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "DaemonBuild": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "daemon_build_id": {
+            "type": "string"
+          },
+          "daemon_security_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capabilities",
+          "daemon_build_id",
+          "daemon_security_version"
+        ],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "daemon": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/DaemonBuild"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "device_key_proof": {
+        "type": "string"
+      },
+      "enrollment_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "device_key_proof",
+      "enrollment_id"
+    ],
+    "title": "PairConfirmRequest",
+    "type": "object"
+  },
+  "pair_enroll_request": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "DaemonBuild": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "daemon_build_id": {
+            "type": "string"
+          },
+          "daemon_security_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capabilities",
+          "daemon_build_id",
+          "daemon_security_version"
+        ],
+        "type": "object"
+      },
+      "PairPlatform": {
+        "enum": [
+          "desktop",
+          "server",
+          "app"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "daemon": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/DaemonBuild"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Mandatory at owner-mode admission; optional on decode only so old clients receive upgrade_required rather than consuming enrollment state."
+      },
+      "device_key_proof": {
+        "type": "string"
+      },
+      "display_name": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "one_time_code": {
+        "type": "string"
+      },
+      "platform": {
+        "$ref": "#/definitions/PairPlatform"
+      },
+      "public_key_hex": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "device_key_proof",
+      "one_time_code",
+      "platform",
+      "public_key_hex"
+    ],
+    "title": "PairEnrollRequest",
+    "type": "object"
+  },
+  "read_call": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "definitions": {
+      "ReadArguments": {
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "args_digest": {
+        "type": "string"
+      },
+      "arguments": {
+        "$ref": "#/definitions/ReadArguments"
+      },
+      "call_id": {
+        "type": "string"
+      },
+      "client_id": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      },
+      "expires_at": {
+        "format": "int64",
+        "type": "integer"
+      },
+      "grant_id": {
+        "type": "string"
+      },
+      "intent": {
+        "$ref": "#/definitions/ToolIntent"
+      },
+      "tool": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "args_digest",
+      "arguments",
+      "call_id",
+      "client_id",
+      "device_id",
+      "expires_at",
+      "grant_id",
+      "intent",
+      "tool"
+    ],
+    "title": "ReadCall",
+    "type": "object"
+  },
+  "task_result": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "TaskStatus": {
+        "enum": [
+          "succeeded",
+          "failed",
+          "denied",
+          "timed_out",
+          "cancelled",
+          "device_offline"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "call_id": {
+        "type": "string"
+      },
+      "local_audit_refs": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "outputs": {
+        "default": [],
+        "items": true,
+        "type": "array"
+      },
+      "status": {
+        "$ref": "#/definitions/TaskStatus"
+      },
+      "steps_n": {
+        "default": null,
+        "format": "uint32",
+        "minimum": 0.0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "summary": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "call_id",
+      "status"
+    ],
+    "title": "TaskResult",
+    "type": "object"
+  },
+  "tool_call_request": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "ToolIntent": {
+        "enum": [
+          "read",
+          "write",
+          "destructive",
+          "human"
+        ],
+        "type": "string"
+      }
+    },
+    "properties": {
+      "arguments": true,
+      "call_id": {
+        "type": "string"
+      },
+      "caller_user_id": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "deadline_unix_ms": {
+        "default": null,
+        "format": "int64",
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "intent": {
+        "$ref": "#/definitions/ToolIntent"
+      },
+      "report_task_on_deny": {
+        "default": false,
+        "description": "When set (delegate / MCP async), policy or approval denials emit `TaskResult`.",
+        "type": "boolean"
+      },
+      "tenant": {
+        "default": null,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tool": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "arguments",
+      "call_id",
+      "intent",
+      "tool"
+    ],
+    "title": "ToolCallRequest",
+    "type": "object"
+  },
+  "workspace_operation": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "definitions": {
+      "File": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Run": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "entrypoint": {
+            "type": "string"
+          },
+          "environment_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "args",
+          "entrypoint",
+          "environment_id",
+          "idempotency_key",
+          "revision",
+          "timeout_seconds",
+          "workspace_id"
+        ],
+        "type": "object"
+      }
+    },
+    "oneOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "inspect"
+            ],
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "put_content"
+            ],
+            "type": "string"
+          },
+          "data_base64": {
+            "type": "string"
+          },
+          "offset": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "data_base64",
+          "offset",
+          "sha256",
+          "size",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "publish"
+            ],
+            "type": "string"
+          },
+          "base_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/definitions/File"
+            },
+            "type": "array"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "files",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "read_content"
+            ],
+            "type": "string"
+          },
+          "offset": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "offset",
+          "sha256",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "run"
+            ],
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/definitions/Run"
+          }
+        },
+        "required": [
+          "action",
+          "request"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "get_execution"
+            ],
+            "type": "string"
+          },
+          "execution_id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "execution_id",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "cancel_execution"
+            ],
+            "type": "string"
+          },
+          "execution_id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "execution_id",
+          "workspace_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "list_artifacts"
+            ],
+            "type": "string"
+          },
+          "execution_id": {
+            "type": "string"
+          },
+          "offset": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "execution_id",
+          "offset",
+          "workspace_id"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "Operation"
+  },
+  "workspace_run": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "args": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "entrypoint": {
+        "type": "string"
+      },
+      "environment_id": {
+        "type": "string"
+      },
+      "idempotency_key": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "string"
+      },
+      "timeout_seconds": {
+        "format": "uint64",
+        "minimum": 0.0,
+        "type": "integer"
+      },
+      "workspace_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "action",
+      "args",
+      "entrypoint",
+      "environment_id",
+      "idempotency_key",
+      "revision",
+      "timeout_seconds",
+      "workspace_id"
+    ],
+    "title": "Run",
+    "type": "object"
+  }
+}

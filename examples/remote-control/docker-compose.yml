@@ -1,0 +1,37 @@
+# Gateway + MCP only. Run fintetherd + FinSafe on the host (see README).
+services:
+  gateway:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: gateway
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
+      - "127.0.0.1:8789:8789"
+    environment:
+      FINTETHER_BIND: "0.0.0.0:8787"
+      FINTETHER_HTTP_BIND: "0.0.0.0:8788"
+      FINTETHER_MCP_BIND: "0.0.0.0:8789"
+      FINTETHER_DATA_DIR: "/var/lib/fintether"
+      FINTETHER_ADMIN_TOKEN: ${FINTETHER_ADMIN_TOKEN:?set FINTETHER_ADMIN_TOKEN}
+      FINTETHER_MCP_TOKENS_JSON: ${FINTETHER_MCP_TOKENS_JSON:?set FINTETHER_MCP_TOKENS_JSON}
+      FINTETHER_INSECURE_HTTP: ${FINTETHER_INSECURE_HTTP:-0}
+      FINTETHER_TLS_CERT: "/var/lib/fintether/tls/server.pem"
+      FINTETHER_TLS_KEY: "/var/lib/fintether/tls/server.key"
+      FINTETHER_TLS_TRUST_DIR: "/trust"
+      FINTETHER_AUDIT_LOG: "/var/lib/fintether/audit.jsonl"
+    volumes:
+      - gateway-data:/var/lib/fintether
+      - tls-private:/var/lib/fintether/tls
+      - tls-trust:/trust
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8788' 2>/dev/null || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  gateway-data:
+  tls-private:
+  tls-trust:

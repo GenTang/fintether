@@ -1,0 +1,9 @@
+{
+  "default": "deny",
+  "tiers": {
+    "read": "allow",
+    "write": "prompt",
+    "destructive": "prompt",
+    "human": "prompt"
+  }
+}

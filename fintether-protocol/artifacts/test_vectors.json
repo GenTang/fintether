@@ -1,0 +1,27 @@
+{
+  "delegate_task_tool": "delegate_task",
+  "device_token_ttl_secs": 600,
+  "error_codes": [
+    "device_offline",
+    "needs_approval",
+    "approval_denied",
+    "timed_out",
+    "call_id_replay",
+    "task_expired",
+    "out_of_allowlist",
+    "destructive_requires_confirm",
+    "key_copied",
+    "invalid_signature"
+  ],
+  "heartbeat_interval_secs": 30,
+  "presence_ttl_secs": 90,
+  "protocol_version": 1,
+  "sample_call_id": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+  "timestamp_slop_ms": 60000,
+  "tool_intents": [
+    "read",
+    "write",
+    "destructive",
+    "human"
+  ]
+}

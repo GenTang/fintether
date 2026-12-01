@@ -1,0 +1,19 @@
+1
+00:00:00,400 --> 00:00:04,773
+FinTether is a bridge between cloud agents and your own devices.
+
+2
+00:00:05,800 --> 00:00:12,947
+A laptop agent stops when you close the lid. A cloud agent can't reach your files. FinTether gives you both.
+
+3
+00:00:14,200 --> 00:00:23,203
+Your agent keeps working in the cloud, 24/7. When your device is on and authorized, it can use your local files and tools too.
+
+4
+00:00:25,500 --> 00:00:32,135
+Keep the agent on one machine and run its tools on another. Only allowlisted tool calls cross the bridge.
+
+5
+00:00:36,500 --> 00:00:43,881
+Talk to your agent from a phone or browser, and let it work on another computer. FinTether is the bridge, not the agent.

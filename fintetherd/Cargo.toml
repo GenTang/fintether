@@ -1,0 +1,67 @@
+[package]
+name = "fintetherd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+test-hooks = []
+# Isolated debug synchronization, never a production network/auth bypass.
+test-terminal-ack-loss = ["test-hooks"]
+
+[[bin]]
+name = "fintetherd"
+path = "src/main.rs"
+
+[dependencies]
+futures.workspace = true
+tokio-tungstenite.workspace = true
+rustls.workspace = true
+rustls-pemfile.workspace = true
+ed25519-dalek.workspace = true
+rand.workspace = true
+ulid.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+anyhow.workspace = true
+async-trait.workspace = true
+atty = "0.2"
+clap.workspace = true
+fintether-agent.workspace = true
+fintether-protocol.workspace = true
+fintether-testkit.workspace = true
+fintether-audit.workspace = true
+fintether-runtime = { path = "../fintether-runtime" }
+tempfile = "3"
+uuid.workspace = true
+base64.workspace = true
+zip = { version = "2.4", default-features = false, features = ["deflate-flate2", "flate2"] }
+hex.workspace = true
+sha2.workspace = true
+parking_lot.workspace = true
+hostname = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-std", "io-util", "signal"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+toml = "0.8"
+serde_yaml = "0.9"
+jsonschema = { version = "0.26", default-features = false, features = ["resolve-file"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_System_Console",
+] }

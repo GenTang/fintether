@@ -1,0 +1,40 @@
+**English** · [简体中文](build-from-source.zh-Hans.md)
+
+# Build from source (advanced)
+
+Use this until release archives are published, or if you want to change FinTether. Most users only need the [Getting started](getting-started.md) guide.
+
+## Linux (Debian/Ubuntu)
+
+```sh
+sudo apt-get install -y build-essential pkg-config libssl-dev git curl python3 jq
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+source "$HOME/.cargo/env"
+git clone https://github.com/finogeeks/fintether.git
+cd fintether
+cargo build --release --locked -p fintether-server -p fintetherd -p fintether-cli --bins
+```
+
+## macOS (Apple silicon)
+
+Install the Xcode command-line tools (`xcode-select --install`) and [rustup](https://rustup.rs/), then run the same `git clone` and `cargo build` commands.
+
+## Result
+
+The programs are in `target/release/`:
+
+| File | Put it on |
+|---|---|
+| `fintether-gateway` | The gateway server |
+| `fintetherd` | Each device |
+| `fintether-cli` | Wherever you check audit logs (operator/developer tool; not needed on devices) |
+
+Copy them to `/usr/local/bin` (server) or `~/.local/bin` (device). Build on the same kind of machine you will run on (for example, build `fintetherd` for a Mac on a Mac).
+
+Notes:
+
+- `rust-toolchain.toml` selects the Rust version automatically.
+- Keep `--locked` so you build exactly the dependency versions in `Cargo.lock`.
+- Build all three packages in one command as shown; do not combine several `-p` with `--bin`.
+
+Building, testing and the Docker test harness for contributors: [developer-guide.md](developer-guide.md), [developing.md](developing.md).

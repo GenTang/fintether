@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "FinTether architecture: agents reach device tools through a gateway the device dials",
+    "subtitle": "Audit logs stay on the gateway and device disks and are not streamed over the tether; only results travel through the gateway.",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "external": {
+          "label": "Agents and operators"
+        },
+        "backend": {
+          "label": "Shipped in FinTether"
+        },
+        "database": {
+          "label": "Local audit log (stays on disk)"
+        },
+        "security": {
+          "label": "Optional FinShield guard"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "mcp-client",
+      "type": "external",
+      "label": "MCP client",
+      "sublabel": "Streamable HTTP /mcp",
+      "tag": "user-scoped bearer",
+      "pos": [
+        40,
+        120
+      ],
+      "size": [
+        200,
+        70
+      ]
+    },
+    {
+      "id": "operator",
+      "type": "external",
+      "label": "HTTP API caller",
+      "sublabel": "operator CLI or integration",
+      "tag": "admin bearer /v1/*",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        200,
+        70
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "backend",
+      "label": "FinTether gateway",
+      "sublabel": "enrollment \u00b7 presence \u00b7 routing \u00b7 signed relay",
+      "tag": "fintether-gateway",
+      "pos": [
+        395,
+        210
+      ],
+      "size": [
+        260,
+        70
+      ]
+    },
+    {
+      "id": "gw-audit",
+      "type": "database",
+      "label": "Local audit log",
+      "sublabel": "hash-chained JSONL",
+      "pos": [
+        420,
+        50
+      ],
+      "size": [
+        210,
+        64
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "Outbound session",
+      "sublabel": "tool calls and results",
+      "tag": "device dials WSS",
+      "pos": [
+        780,
+        210
+      ],
+      "size": [
+        200,
+        70
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "backend",
+      "label": "Policy & approval",
+      "sublabel": "allowlist \u00b7 tools.toml hot-reload",
+      "tag": "approval by intent tier",
+      "pos": [
+        1050,
+        210
+      ],
+      "size": [
+        220,
+        70
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "Allowlisted tools",
+      "sublabel": "fs \u00b7 command \u00b7 mcp_stdio \u00b7 long_running",
+      "pos": [
+        1340,
+        210
+      ],
+      "size": [
+        240,
+        70
+      ]
+    },
+    {
+      "id": "dev-audit",
+      "type": "database",
+      "label": "Local audit log",
+      "sublabel": "hash-chained JSONL",
+      "pos": [
+        1060,
+        360
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "finshield",
+      "type": "security",
+      "label": "FinShield execution guard (optional)",
+      "sublabel": "github.com/finogeeks/finsafe",
+      "tag": "optional",
+      "pos": [
+        1340,
+        360
+      ],
+      "size": [
+        240,
+        70
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "FinTether gateway (fintether-gateway)",
+      "wraps": [
+        "gateway",
+        "gw-audit"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Enrolled device (fintetherd)",
+      "wraps": [
+        "session",
+        "policy",
+        "tools",
+        "dev-audit",
+        "finshield"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "optional execution backend",
+      "wraps": [
+        "finshield"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c-mcp-gw",
+      "from": "mcp-client",
+      "to": "gateway",
+      "label": "Streamable HTTP /mcp",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "c-op-gw",
+      "from": "operator",
+      "to": "gateway",
+      "label": "admin bearer /v1/*",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "c-session-gw",
+      "from": "session",
+      "to": "gateway",
+      "label": "device dials WSS",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "c-session-policy",
+      "from": "session",
+      "to": "policy"
+    },
+    {
+      "id": "c-policy-tools",
+      "from": "policy",
+      "to": "tools"
+    },
+    {
+      "id": "c-gw-audit",
+      "from": "gateway",
+      "to": "gw-audit",
+      "label": "audit"
+    },
+    {
+      "id": "c-policy-audit",
+      "from": "policy",
+      "to": "dev-audit",
+      "label": "audit"
+    },
+    {
+      "id": "c-tools-finshield",
+      "from": "tools",
+      "to": "finshield",
+      "label": "optional",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Agents and operators",
+      "items": [
+        "An MCP client calls Streamable HTTP /mcp with a user-scoped bearer token",
+        "An operator CLI or integration calls HTTP /v1/* with an admin bearer token"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The device dials out",
+      "items": [
+        "fintetherd opens an outbound WSS session to the gateway",
+        "Tool calls and results travel on that session; the gateway does not dial the device"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Audit logs stay on disk",
+      "items": [
+        "Both the gateway and the device write a local hash-chained JSONL audit log",
+        "Full audit logs are not streamed over the tether; only results travel through the gateway"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "FinShield is optional",
+      "items": [
+        "FinShield can sit under allowlisted tools as an optional execution guard",
+        "It is optional but highly recommended",
+        "https://github.com/finogeeks/finsafe"
+      ]
+    }
+  ]
+}

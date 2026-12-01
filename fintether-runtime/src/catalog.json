@@ -1,0 +1,134 @@
+[
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "macos",
+    "arch": "aarch64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "1ee404a045f3de0e4ed59476fc9ec8c24ddece1e2a4c549a192a04b04b03b8c1",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "bin/python3"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "macos",
+    "arch": "aarch64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-arm64.tar.gz",
+    "sha256": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
+    "archive": "tar_gz",
+    "root": "node-v24.22.3-darwin-arm64",
+    "executable": "bin/node"
+  },
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "macos",
+    "arch": "x86_64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-x86_64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "204e7d25132cd8e511c938d74dd6393a911d557a822289019302496befa2c4bd",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "bin/python3"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "macos",
+    "arch": "x86_64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-x64.tar.gz",
+    "sha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
+    "archive": "tar_gz",
+    "root": "node-v24.22.3-darwin-x64",
+    "executable": "bin/node"
+  },
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "linux",
+    "arch": "aarch64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "9c9da4fc81fcdda1683ec8f97674bae46e3d246243ce8d781973817e13e2ec12",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "bin/python3"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "linux",
+    "arch": "aarch64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-arm64.tar.gz",
+    "sha256": "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8",
+    "archive": "tar_gz",
+    "root": "node-v24.22.3-linux-arm64",
+    "executable": "bin/node"
+  },
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "linux",
+    "arch": "x86_64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "65d5c786e3cbd67533c346537ad0b8826ef158287b3cebaa34b30558cc330f59",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "bin/python3"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "linux",
+    "arch": "x86_64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz",
+    "sha256": "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
+    "archive": "tar_gz",
+    "root": "node-v24.22.3-linux-x64",
+    "executable": "bin/node"
+  },
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "windows",
+    "arch": "aarch64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "sha256": "2235436d3c496441f41f207320d019e49f7ceccd87ce5949c401d4bc22c132ed",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "python.exe"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "windows",
+    "arch": "aarch64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-arm64.zip",
+    "sha256": "b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14",
+    "archive": "zip",
+    "root": "node-v24.22.3-win-arm64",
+    "executable": "node.exe"
+  },
+  {
+    "language": "python",
+    "version": "3.13.18",
+    "os": "windows",
+    "arch": "x86_64",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261123/cpython-3.13.18%2B20261123-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "sha256": "96a8324c30e163daa32fe7a865a1fbb159f4a91033aaffb0066e2c21c2330a7f",
+    "archive": "tar_gz",
+    "root": "python",
+    "executable": "python.exe"
+  },
+  {
+    "language": "node",
+    "version": "24.22.3",
+    "os": "windows",
+    "arch": "x86_64",
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
+    "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
+    "archive": "zip",
+    "root": "node-v24.22.3-win-x64",
+    "executable": "node.exe"
+  }
+]

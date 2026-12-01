@@ -1,0 +1,236 @@
+//! Owner-only canonical approval UI. Only signed paused reads may continue.
+use super::pairing::{json_response, OwnerGuard};
+use super::*;
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Decision {
+    request_id: String,
+    args_digest: String,
+    decision: String,
+    #[serde(default)]
+    assertion: Option<String>,
+}
+
+fn approval_decision_form(req: &Request<String>) -> Result<HashMap<String, String>, StatusCode> {
+    let decision = {
+        let mut found: Option<String> = None;
+        for (key, value) in url::form_urlencoded::parse(req.body().as_bytes()) {
+            if key == "decision" {
+                if found.is_some() {
+                    return Err(StatusCode::BAD_REQUEST);
+                }
+                found = Some(value.into_owned());
+            }
+        }
+        found.ok_or(StatusCode::BAD_REQUEST)?
+    };
+    let _ = decision;
+    form(req, &["csrf", "request_id", "args_digest", "decision"])
+}
+
+impl OwnerApp {
+    pub(super) async fn approval_route(
+        &self,
+        req: Request<String>,
+        id: String,
+    ) -> Result<Response<String>, StatusCode> {
+        let path = req.uri().path();
+        let (prefix, rest) = if let Some(v) = path.strip_prefix("/v1/approvals/") {
+            (true, v)
+        } else {
+            (
+                false,
+                path.strip_prefix("/approvals/")
+                    .ok_or(StatusCode::NOT_FOUND)?,
+            )
+        };
+        let (request, decide) = if let Some(v) = rest.strip_suffix("/decision") {
+            (v, true)
+        } else {
+            (rest, false)
+        };
+        if ulid::Ulid::from_string(request).is_err() {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        let request = request.to_owned();
+        let guard = |csrf, fresh| {
+            Some(OwnerGuard {
+                id: id.clone(),
+                csrf,
+                fresh,
+            })
+        };
+        if req.method() == "GET" && !decide {
+            let record = self
+                .pairing_work(guard(None, false), move |s, owner, now| {
+                    s.approval_detail(&owner, &request, now)
+                })
+                .await?;
+            if prefix {
+                return json_response(&record);
+            }
+            let session = self
+                .state
+                .lock()
+                .sessions
+                .get(&id, self.clock.now())
+                .ok_or(StatusCode::UNAUTHORIZED)?;
+            let a = &record.needs;
+            let mut body = format!("<h1>Device approval</h1><p>Unverified client: {}</p><p>Device: {}</p><p>Tool: {} · {:?}</p><pre>{}</pre><pre>{}</pre><p>Digest: {}</p><p>Expires: {} · State: {}</p><p>Argument preview omitted; device-generated summary and target above are not redacted. This single-use decision can continue only the exact paused operation. A write requires the explicitly granted tool, selected device write root and current local policy. No permission for future calls is created.</p>",escape(&record.client_name),escape(&record.call.device_id),escape(&a.tool),a.intent,escape(&a.summary),escape(&a.target.value),escape(&a.args_digest[7..19]),a.expires_at,escape(&record.state));
+            if record.state == "pending" {
+                let hidden_fields = format!(
+                    "{}{}{}",
+                    hidden("csrf", &session.csrf),
+                    hidden("request_id", &a.request_id),
+                    hidden("args_digest", &a.args_digest)
+                );
+                let action = format!("/v1/approvals/{}/decision", escape(&a.request_id));
+                body.push_str(&format!(
+                    "<form method=\"post\" action=\"{action}\">{hidden_fields}<button name=\"decision\" value=\"approve\">Approve this exact call</button><button name=\"decision\" value=\"deny\">Deny</button></form>"
+                ));
+            }
+            return Ok(html(200, &body));
+        }
+        if req.method() == "POST" && decide && prefix {
+            let is_json = one_header(&req, "content-type") == Some("application/json");
+            let (body, csrf) = if is_json {
+                (
+                    serde_json::from_str::<Decision>(req.body())
+                        .map_err(|_| StatusCode::BAD_REQUEST)?,
+                    one_header(&req, "x-csrf-token")
+                        .ok_or(StatusCode::FORBIDDEN)?
+                        .to_owned(),
+                )
+            } else {
+                let f = approval_decision_form(&req)?;
+                (
+                    Decision {
+                        request_id: f["request_id"].clone(),
+                        args_digest: f["args_digest"].clone(),
+                        decision: f["decision"].clone(),
+                        assertion: None,
+                    },
+                    f["csrf"].clone(),
+                )
+            };
+            if body.request_id != request {
+                return Err(StatusCode::CONFLICT);
+            }
+            // Session cookie path: a present assertion is rejected (§5.5).
+            if body.assertion.as_deref().is_some_and(|s| !s.is_empty()) {
+                return Err(StatusCode::UNAUTHORIZED);
+            }
+            let owner_guard = OwnerGuard {
+                id: id.clone(),
+                csrf: Some(csrf.clone()),
+                fresh: true,
+            };
+            self.check_owner_guard(&owner_guard)?;
+            let key = self.signer.signing_key_id().to_owned();
+            let digest = body.args_digest.clone();
+            let decision = body.decision.clone();
+            let decision_for_store = decision.clone();
+            let record = self
+                .pairing_work(Some(owner_guard), move |s, owner, now| {
+                    s.decide_approval(&owner, &request, &digest, &decision_for_store, &key, now)
+                })
+                .await?;
+            self.owner_audit
+                .approval(&record)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            let continued = super::signed_read::continue_approval(self, &record).await?;
+            return json_response(
+                &serde_json::json!({"request_id":record.needs.request_id,"state":record.state,"execution_available":continued}),
+            );
+        }
+        Err(StatusCode::NOT_FOUND)
+    }
+
+    /// Integrator bearer path: owner.approve token plus a verified assertion.
+    pub(super) async fn approval_decision_integrator(
+        &self,
+        req: Request<String>,
+    ) -> Result<Response<String>, StatusCode> {
+        if req.headers().contains_key("cookie") {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        let path = req.uri().path();
+        let rest = path
+            .strip_prefix("/v1/approvals/")
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let request = rest
+            .strip_suffix("/decision")
+            .ok_or(StatusCode::NOT_FOUND)?;
+        if ulid::Ulid::from_string(request).is_err() {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        let request = request.to_owned();
+        let access = self.owner_approve_access(&req)?;
+        let body: Decision =
+            serde_json::from_str(req.body()).map_err(|_| StatusCode::BAD_REQUEST)?;
+        if body.request_id != request {
+            return Err(StatusCode::CONFLICT);
+        }
+        let assertion = body
+            .assertion
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .ok_or(StatusCode::UNAUTHORIZED)?;
+        let Some(identity) = self.approver.lock().clone() else {
+            return Err(StatusCode::UNAUTHORIZED);
+        };
+        let now = self.clock.now();
+        let owner = self
+            .state
+            .lock()
+            .owner
+            .clone()
+            .ok_or(StatusCode::UNAUTHORIZED)?;
+        if access.actor.principal != owner {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        let verified = identity
+            .verify(
+                assertion,
+                &access.actor.client,
+                &access.actor.principal.subject,
+                now,
+            )
+            .await
+            .map_err(hyper::StatusCode::from)?;
+        if verified.issuer != owner.issuer || verified.subject != owner.subject {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        self.owner_audit
+            .verify_result(
+                &verified.issuer,
+                &verified.subject,
+                verified.auth_time,
+                "ok",
+            )
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let key = self.signer.signing_key_id().to_owned();
+        let record = self
+            .pairing_work(None, move |s, owner, now| {
+                s.decide_approval(
+                    &owner,
+                    &request,
+                    &body.args_digest,
+                    &body.decision,
+                    &key,
+                    now,
+                )
+            })
+            .await?;
+        self.owner_audit
+            .approval(&record)
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let continued = super::signed_read::continue_approval(self, &record).await?;
+        json_response(
+            &serde_json::json!({"request_id":record.needs.request_id,"state":record.state,"execution_available":continued}),
+        )
+    }
+}
