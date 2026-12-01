@@ -127,7 +127,7 @@ Hosted Actions jobs and owner Mac builds should **source** `scripts/release-rust
 - root ownership in the archive (`0:0`)
 - `scripts/check-release-artifact.sh` on the tarball (fails on home/username path leaks in binaries, `._*` members, or non-root ownership)
 
-Owner Mac steps are documented in [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md). The **Release packaging hygiene** workflow (path-filtered) runs a reduced Linux and macOS build plus this check on pull requests that touch the packaging scripts.
+Owner Mac steps are documented in [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md). The **Release packaging hygiene** workflow (path-filtered, Linux only) runs a reduced Linux build plus `check-release-artifact.sh` on pull requests that touch the packaging scripts. **macOS packaging hygiene** (build, tarball, and artifact check) is performed on a maintainer’s Apple silicon Mac using the same scripts, not on a GitHub-hosted runner.
 
 ## Local release-script tests
 

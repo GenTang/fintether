@@ -49,26 +49,3 @@ jobs:
             target/release/fintether-cli
           bash scripts/check-release-artifact.sh \
             dist/hygiene/fintetherd-v0.0.0-hygiene-linux-x64.tar.gz
-
-  packaging-check-macos:
-    name: package + hygiene check (macOS tar)
-    runs-on: macos-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-      - name: Build release CLI with path remapping
-        run: |
-          # shellcheck source=scripts/release-rustflags.sh
-          source scripts/release-rustflags.sh
-          cargo build --locked --release -p fintether-cli --bin fintether-cli \
-            --target aarch64-apple-darwin
-      - name: Package and verify tarball (bsdtar)
-        run: |
-          mkdir -p dist/hygiene
-          bash scripts/package-release.sh "0.0.0-hygiene" macos-daemon dist/hygiene \
-            target/aarch64-apple-darwin/release/fintether-cli
-          bash scripts/check-release-artifact.sh \
-            dist/hygiene/fintetherd-v0.0.0-hygiene-macos-arm64.tar.gz
