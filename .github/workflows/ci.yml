@@ -87,7 +87,7 @@ jobs:
           echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree" >> "$GITHUB_ENV"
           install_testkit_bin finsafe_fake finsafe_fake
           echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
-          cargo test --workspace --exclude fintether-integration
+          cargo test --workspace --exclude fintether-integration -- --test-threads=1
       - name: integration e2e (spawns real binaries)
         shell: bash
         env:
