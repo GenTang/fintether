@@ -497,6 +497,19 @@ pub(super) fn pause_for(
     client_id: &str,
     now: i64,
 ) -> crate::pairing_store::ApprovalRecord {
+    let key_id = app.signer.signing_key_id().to_owned();
+    pause_for_key(app, owner, token, device, client_id, &key_id, now)
+}
+
+pub(super) fn pause_for_key(
+    app: &OwnerApp,
+    owner: &Principal,
+    token: &str,
+    device: &str,
+    client_id: &str,
+    gateway_signing_key_id: &str,
+    now: i64,
+) -> crate::pairing_store::ApprovalRecord {
     let args = ReadArguments {
         content: None,
         path: "owned.txt".into(),
@@ -558,7 +571,7 @@ pub(super) fn pause_for(
             need,
             crate::pairing_store::ApprovalKeys {
                 device_key: key,
-                gateway_signing_key_id: app.signer.signing_key_id().into(),
+                gateway_signing_key_id: gateway_signing_key_id.into(),
             },
             now,
         )
@@ -664,7 +677,7 @@ pub(super) const OWNER_APP: &str = "https://owner-app.invalid/owner.json";
 const OWNER_APP_REDIRECT: &str = "https://owner-app.invalid/callback";
 const OWNER_APP_MCP: &str = "https://owner-app.invalid/mcp.json";
 
-fn session_id(cookie: &str) -> String {
+pub(super) fn session_id(cookie: &str) -> String {
     cookie
         .split_once('=')
         .map(|(_, v)| v.to_string())

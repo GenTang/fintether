@@ -407,7 +407,7 @@ impl OwnerApp {
         Ok(html(200, &body))
     }
 }
-fn pairing_error(error: PairingError) -> StatusCode {
+pub(super) fn pairing_error(error: PairingError) -> StatusCode {
     match error {
         PairingError::NotFound => StatusCode::NOT_FOUND,
         PairingError::Invalid => StatusCode::BAD_REQUEST,

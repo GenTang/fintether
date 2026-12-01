@@ -8,11 +8,13 @@ mod device_ws;
 mod environments;
 mod gateway_keys;
 mod grants;
+mod hooks;
 mod mcp_adapter;
 mod oauth;
 mod owner_app;
 mod owner_audit;
 mod pairing;
+pub(crate) mod routes;
 mod session;
 mod signed_read;
 mod throttle;
@@ -97,6 +99,8 @@ pub struct OwnerApp {
     approver: Mutex<Option<Arc<approver_identity::ApproverIdentity>>>,
     default_devices: Arc<Mutex<HashMap<String, crate::pairing_store::DefaultAdmission>>>,
     hooks: Mutex<Option<Arc<crate::operator_hooks::OperatorHooks>>>,
+    hook_jobs: Arc<Semaphore>,
+    hook_timeout_ms: std::sync::atomic::AtomicU64,
 }
 enum PasswordWork {
     Provision(String, String),
@@ -213,6 +217,10 @@ impl OwnerApp {
                 &path.with_file_name("integrator-oidc.json"),
             )?),
             hooks: Mutex::new(None),
+            hook_jobs: Arc::new(Semaphore::new(crate::operator_hooks::HOOK_TASK_LIMIT)),
+            hook_timeout_ms: std::sync::atomic::AtomicU64::new(
+                crate::operator_hooks::HOOK_TIMEOUT.as_millis() as u64,
+            ),
         })
     }
     async fn route(
@@ -277,6 +285,13 @@ impl OwnerApp {
         diag: &Diag,
     ) -> Result<Response<String>, StatusCode> {
         let now = self.clock.now();
+        // One snapshot per request; installs after this point do not affect it.
+        let hooks = self.hooks.lock().clone();
+        let mount = hooks
+            .as_ref()
+            .and_then(|h| h.owner_routes.as_ref())
+            .filter(|m| context == Context::PublicTls && req.uri().path().starts_with(m.prefix()))
+            .cloned();
         let device_pairing = context == Context::PublicTls
             && req.method() == "POST"
             && matches!(
@@ -380,6 +395,20 @@ impl OwnerApp {
         {
             return Err(diag.deny(StatusCode::FORBIDDEN, "origin_mismatch"));
         }
+        // Mounts are public-TLS only and matched case-sensitively; a case
+        // variant, or the prefix on the setup listener, is never routed.
+        if mount.is_none()
+            && hooks
+                .as_ref()
+                .and_then(|h| h.owner_routes.as_ref())
+                .is_some_and(|m| {
+                    let path = req.uri().path().as_bytes();
+                    path.len() >= m.prefix().len()
+                        && path[..m.prefix().len()].eq_ignore_ascii_case(m.prefix().as_bytes())
+                })
+        {
+            return Err(diag.deny(StatusCode::NOT_FOUND, "owner_route_path_unsafe"));
+        }
         if req.method() == "POST"
             && if oauth_machine {
                 one_header(&req, "content-type")
@@ -388,7 +417,7 @@ impl OwnerApp {
                     } else {
                         "application/x-www-form-urlencoded"
                     })
-            } else if device_pairing || owner_api_machine {
+            } else if device_pairing || owner_api_machine || mount.is_some() {
                 one_header(&req, "content-type") != Some("application/json")
             } else {
                 !mint_json
@@ -482,15 +511,18 @@ impl OwnerApp {
         let session = auth
             .as_deref()
             .and_then(|id| self.state.lock().sessions.get(id, now));
+        if let Some(mount) = &mount {
+            return self.owner_route(mount, peer, req, auth, diag).await;
+        }
         if path.starts_with("/v1/approvals/") || path.starts_with("/approvals/") {
             if approval_integrator {
-                return self.approval_decision_integrator(req).await;
+                return self.approval_decision_integrator(req, hooks).await;
             }
             if req.headers().contains_key("authorization") {
                 return Err(StatusCode::UNAUTHORIZED);
             }
             return self
-                .approval_route(req, auth.ok_or(StatusCode::UNAUTHORIZED)?)
+                .approval_route(req, auth.ok_or(StatusCode::UNAUTHORIZED)?, peer, hooks)
                 .await;
         }
         if path.starts_with("/owner/grants/default/reenable/") {
@@ -695,6 +727,32 @@ impl OwnerApp {
         Ok(result)
     }
     async fn password_work(
+        &self,
+        source: std::net::IpAddr,
+        work: PasswordWork,
+    ) -> Result<Principal, StatusCode> {
+        self.password_worker().run(source, work).await
+    }
+    fn password_worker(&self) -> PasswordWorker {
+        PasswordWorker {
+            jobs: self.jobs.clone(),
+            store: self.store.clone(),
+            state: self.state.clone(),
+            clock: self.clock.clone(),
+        }
+    }
+}
+/// Owned handles for password hashing work, usable from spawned hook tasks.
+/// Every call shares the sign-in attempt limits for its source address.
+#[derive(Clone)]
+struct PasswordWorker {
+    jobs: Arc<Semaphore>,
+    store: Arc<Mutex<LocalOwnerStore>>,
+    state: Arc<Mutex<WebState>>,
+    clock: Arc<dyn Clock>,
+}
+impl PasswordWorker {
+    async fn run(
         &self,
         source: std::net::IpAddr,
         work: PasswordWork,

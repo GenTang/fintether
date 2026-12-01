@@ -1,0 +1,396 @@
+//! Gateway side of the optional extension hooks in `crate::operator_hooks`.
+//! Every hook call runs in a spawned task holding one of `HOOK_TASK_LIMIT`
+//! permits, so a client disconnect never cancels it half-way. Hook error
+//! values and panic payloads are never logged or returned; only fixed codes.
+use super::pairing::{pairing_error, OwnerGuard};
+use super::*;
+use crate::operator_hooks::{
+    ApprovalChannel, ApprovalGate, ApprovalGateInput, OwnerRouteAudit, OwnerRouteContext,
+    OwnerRouteMount, OwnerRouteRequest, OWNER_ROUTE_REPLY_LIMIT,
+};
+use crate::pairing_store::{ApprovalRecord, PairingError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// Facts about one gated approve, owned so they can move into the hook task.
+#[derive(Clone)]
+pub(super) struct GateFacts {
+    pub(super) owner: Principal,
+    pub(super) session_ref: Option<String>,
+    pub(super) request_id: String,
+    pub(super) args_digest: String,
+    pub(super) channel: ApprovalChannel,
+    pub(super) password_confirmed: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GateOutcome {
+    Allowed,
+    Refused,
+    Failed,
+}
+
+fn channel_name(channel: ApprovalChannel) -> &'static str {
+    match channel {
+        ApprovalChannel::Form => "form",
+        ApprovalChannel::Json => "json",
+        ApprovalChannel::SignedAssertion => "signed_assertion",
+    }
+}
+
+impl OwnerApp {
+    pub(super) fn hook_timeout(&self) -> Duration {
+        Duration::from_millis(self.hook_timeout_ms.load(Ordering::SeqCst))
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_hook_timeout_for_test(&self, timeout: Duration) {
+        self.hook_timeout_ms
+            .store(timeout.as_millis() as u64, Ordering::SeqCst);
+    }
+
+    /// Writes `approval_gate`/`denied` and returns `status`; the decision is
+    /// refused whether or not the audit write succeeds.
+    pub(super) fn refuse_approve(
+        &self,
+        facts: &GateFacts,
+        status: StatusCode,
+        reason: &'static str,
+    ) -> StatusCode {
+        let _ = self.owner_audit.approval_gate(
+            &facts.owner,
+            &facts.request_id,
+            &facts.args_digest,
+            channel_name(facts.channel),
+            "denied",
+            Some(reason),
+        );
+        status
+    }
+
+    /// Runs `check_approve` under `HOOK_TIMEOUT`. Only `Ok` within the timeout
+    /// lets the caller continue; a later `Ok` is audited as orphaned.
+    pub(super) async fn check_approval_gate(
+        &self,
+        gate: Arc<dyn ApprovalGate>,
+        facts: &GateFacts,
+    ) -> Result<(), StatusCode> {
+        let Ok(permit) = self.hook_jobs.clone().try_acquire_owned() else {
+            return Err(self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "hook_busy"));
+        };
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let timed_out = Arc::new(AtomicBool::new(false));
+        let late = timed_out.clone();
+        let audit = self.owner_audit.clone();
+        let task_facts = facts.clone();
+        tokio::spawn(async move {
+            let _permit = permit;
+            let call_facts = task_facts.clone();
+            let call = tokio::spawn(async move {
+                let f = &call_facts;
+                let input = ApprovalGateInput {
+                    owner: &f.owner,
+                    session_ref: f.session_ref.as_deref(),
+                    request_id: &f.request_id,
+                    args_digest: &f.args_digest,
+                    channel: f.channel,
+                    password_confirmed: f.password_confirmed,
+                };
+                gate.check_approve(&input).await.is_ok()
+            })
+            .await;
+            let outcome = match call {
+                Ok(true) => GateOutcome::Allowed,
+                Ok(false) => GateOutcome::Refused,
+                Err(_) => GateOutcome::Failed,
+            };
+            // The request side is gone (timeout or disconnect): never decide.
+            if let Err(GateOutcome::Allowed) = tx.send(outcome) {
+                let reason = if late.load(Ordering::SeqCst) {
+                    "timeout"
+                } else {
+                    "disconnected"
+                };
+                let _ = audit.approval_gate_orphaned(
+                    &task_facts.owner,
+                    &task_facts.request_id,
+                    &task_facts.args_digest,
+                    reason,
+                );
+            }
+        });
+        let outcome = match tokio::time::timeout(self.hook_timeout(), &mut rx).await {
+            Ok(Ok(outcome)) => outcome,
+            Ok(Err(_)) => GateOutcome::Failed,
+            Err(_) => {
+                timed_out.store(true, Ordering::SeqCst);
+                rx.close();
+                if let Ok(GateOutcome::Allowed) = rx.try_recv() {
+                    let _ = self.owner_audit.approval_gate_orphaned(
+                        &facts.owner,
+                        &facts.request_id,
+                        &facts.args_digest,
+                        "timeout",
+                    );
+                }
+                return Err(self.refuse_approve(
+                    facts,
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "gate_timeout",
+                ));
+            }
+        };
+        match outcome {
+            GateOutcome::Allowed => self
+                .owner_audit
+                .approval_gate(
+                    &facts.owner,
+                    &facts.request_id,
+                    &facts.args_digest,
+                    channel_name(facts.channel),
+                    "ok",
+                    None,
+                )
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE),
+            GateOutcome::Refused => {
+                Err(self.refuse_approve(facts, StatusCode::FORBIDDEN, "gate_refused"))
+            }
+            GateOutcome::Failed => {
+                Err(self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "gate_failed"))
+            }
+        }
+    }
+
+    /// `decide_approval` after the gate allowed it. Any failure records no
+    /// decision and writes one `approval_gate_orphaned` with a fixed reason.
+    pub(super) async fn decide_gated_approve(
+        &self,
+        guard: Option<OwnerGuard>,
+        facts: &GateFacts,
+    ) -> Result<ApprovalRecord, StatusCode> {
+        let key = self.signer.signing_key_id().to_owned();
+        let request = facts.request_id.clone();
+        let digest = facts.args_digest.clone();
+        let result = self
+            .pairing_work(guard, move |s, owner, now| {
+                Ok(
+                    match s.decide_approval(&owner, &request, &digest, "approve", &key, now) {
+                        Ok(record) => Ok(record),
+                        Err(error) => {
+                            let reason = match error {
+                                PairingError::Expired => {
+                                    match s.approval_detail(&owner, &request, now) {
+                                        Ok(r)
+                                            if r.state == "cancelled"
+                                                && r.gateway_signing_key_id != key =>
+                                        {
+                                            "key_mismatch"
+                                        }
+                                        _ => "expired",
+                                    }
+                                }
+                                PairingError::Storage => "store_error",
+                                _ => "conflict",
+                            };
+                            Err((error, reason))
+                        }
+                    },
+                )
+            })
+            .await;
+        let (status, reason) = match result {
+            Ok(Ok(record)) => return Ok(record),
+            Ok(Err((error, reason))) => (pairing_error(error), reason),
+            Err(status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN)) => {
+                (status, "session_invalid")
+            }
+            Err(status) => (status, "store_error"),
+        };
+        let _ = self.owner_audit.approval_gate_orphaned(
+            &facts.owner,
+            &facts.request_id,
+            &facts.args_digest,
+            reason,
+        );
+        Err(status)
+    }
+
+    /// Mounted owner route. The shared pre-filter in `route_inner` has already
+    /// enforced Host, no forwarded headers, no Authorization, no query, the
+    /// body limit, GET/POST only, exact `application/json` and Origin on POST.
+    pub(super) async fn owner_route(
+        &self,
+        mount: &OwnerRouteMount,
+        peer: SocketAddr,
+        req: Request<String>,
+        auth: Option<String>,
+        diag: &Diag,
+    ) -> Result<Response<String>, StatusCode> {
+        if !routes::mount_path_is_safe(req.uri().path()) {
+            return Err(diag.deny(StatusCode::NOT_FOUND, "owner_route_path_unsafe"));
+        }
+        if req.method() != "POST" {
+            return Err(diag.deny(StatusCode::METHOD_NOT_ALLOWED, "owner_route_method"));
+        }
+        let id =
+            auth.ok_or_else(|| diag.deny(StatusCode::UNAUTHORIZED, "owner_route_no_session"))?;
+        let guard = |csrf: Option<&str>| OwnerGuard {
+            id: id.clone(),
+            csrf: csrf.map(str::to_owned),
+            fresh: false,
+        };
+        self.check_owner_guard(&guard(None))
+            .map_err(|s| diag.deny(s, "owner_route_session_invalid"))?;
+        let csrf = one_header(&req, "x-csrf-token")
+            .ok_or_else(|| diag.deny(StatusCode::FORBIDDEN, "owner_route_csrf_missing"))?;
+        self.check_owner_guard(&guard(Some(csrf)))
+            .map_err(|s| diag.deny(s, "owner_route_csrf_mismatch"))?;
+        let owner = self
+            .state
+            .lock()
+            .owner
+            .clone()
+            .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        let permit = self
+            .hook_jobs
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| diag.deny(StatusCode::SERVICE_UNAVAILABLE, "owner_route_busy"))?;
+        let ctx = RouteContext {
+            owner: owner.clone(),
+            session_ref: session::storage_key(&id),
+            prefix: mount.prefix().to_owned(),
+            source: peer.ip(),
+            passwords: self.password_worker(),
+            audit: self.owner_audit.clone(),
+        };
+        let handler = mount.handler();
+        let path = req.uri().path().to_owned();
+        let body = req.into_body();
+        let task = tokio::spawn(async move {
+            let _permit = permit;
+            handler
+                .handle(
+                    &ctx,
+                    OwnerRouteRequest {
+                        path: &path,
+                        body: &body,
+                    },
+                )
+                .await
+        });
+        let (status, outcome, reply) = match tokio::time::timeout(self.hook_timeout(), task).await {
+            Ok(Ok(Ok(Some(reply)))) => {
+                if reply.body.len() <= OWNER_ROUTE_REPLY_LIMIT
+                    && serde_json::from_str::<serde_json::Value>(&reply.body).is_ok()
+                {
+                    let status = StatusCode::from_u16(reply.status.as_u16())
+                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                    let outcome = if status.is_success() {
+                        "ok"
+                    } else if status.is_client_error() {
+                        "denied"
+                    } else {
+                        "error"
+                    };
+                    (status, outcome, Some(reply.body))
+                } else {
+                    (StatusCode::INTERNAL_SERVER_ERROR, "invalid_reply", None)
+                }
+            }
+            Ok(Ok(Ok(None))) => (StatusCode::NOT_FOUND, "not_found", None),
+            Ok(Ok(Err(_))) => (StatusCode::INTERNAL_SERVER_ERROR, "error", None),
+            Ok(Err(_)) => (StatusCode::SERVICE_UNAVAILABLE, "failed", None),
+            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "timeout", None),
+        };
+        self.owner_audit
+            .owner_route_receipt(&owner, mount.prefix(), status.as_u16(), outcome)
+            .map_err(|_| diag.deny(StatusCode::SERVICE_UNAVAILABLE, "owner_route_audit"))?;
+        match reply {
+            Some(body) => Ok(response(status, &body, "application/json")),
+            None => Err(diag.deny(
+                status,
+                match outcome {
+                    "not_found" => "owner_route_not_found",
+                    "invalid_reply" => "owner_route_invalid_reply",
+                    "timeout" => "owner_route_timeout",
+                    "failed" => "owner_route_failed",
+                    _ => "owner_route_error",
+                },
+            )),
+        }
+    }
+}
+
+struct RouteContext {
+    owner: Principal,
+    session_ref: String,
+    prefix: String,
+    source: std::net::IpAddr,
+    passwords: PasswordWorker,
+    audit: Arc<owner_audit::OwnerAudit>,
+}
+
+#[async_trait::async_trait]
+impl OwnerRouteContext for RouteContext {
+    fn owner(&self) -> &Principal {
+        &self.owner
+    }
+    fn session_ref(&self) -> &str {
+        &self.session_ref
+    }
+    async fn verify_owner_password(&self, password: &str) -> anyhow::Result<bool> {
+        match self
+            .passwords
+            .run(self.source, PasswordWork::Verify(password.to_owned()))
+            .await
+        {
+            Ok(principal) => Ok(principal == self.owner),
+            Err(StatusCode::UNAUTHORIZED) => Ok(false),
+            Err(StatusCode::TOO_MANY_REQUESTS) => anyhow::bail!("password attempts limited"),
+            Err(_) => anyhow::bail!("password check unavailable"),
+        }
+    }
+    fn record_audit(&self, record: &OwnerRouteAudit<'_>) -> anyhow::Result<()> {
+        validate_route_audit(record)?;
+        self.audit
+            .owner_route_event(&self.owner, &self.prefix, record)
+    }
+}
+
+fn lower_name(value: &str, max: usize) -> bool {
+    let b = value.as_bytes();
+    !b.is_empty()
+        && b.len() <= max
+        && b[0].is_ascii_lowercase()
+        && b.iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_')
+}
+
+pub(super) fn validate_route_audit(record: &OwnerRouteAudit<'_>) -> anyhow::Result<()> {
+    anyhow::ensure!(lower_name(record.event, 48), "invalid audit event");
+    if let Some(id) = record.request_id {
+        anyhow::ensure!(
+            (1..=64).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'),
+            "invalid audit request id"
+        );
+    }
+    if let Some(digest) = record.args_digest {
+        anyhow::ensure!(
+            digest.strip_prefix("sha256:").is_some_and(|hex| {
+                hex.len() == 64
+                    && hex
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            }),
+            "invalid audit args digest"
+        );
+    }
+    if let Some(reason) = record.reason {
+        anyhow::ensure!(lower_name(reason, 32), "invalid audit reason");
+    }
+    Ok(())
+}

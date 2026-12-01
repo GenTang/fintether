@@ -249,6 +249,90 @@ impl OwnerAudit {
             }),
         )
     }
+    /// Approval gate result for one approve decision. `reason` is a fixed code.
+    pub(super) fn approval_gate(
+        &self,
+        owner: &Principal,
+        request_id: &str,
+        args_digest: &str,
+        channel: &str,
+        outcome: &str,
+        reason: Option<&str>,
+    ) -> anyhow::Result<()> {
+        self.record(
+            "approval_gate",
+            serde_json::json!({
+                "owner": owner,
+                "request_id": request_id,
+                "args_digest": args_digest,
+                "channel": channel,
+                "outcome": outcome,
+                "reason": reason,
+            }),
+        )
+    }
+    /// The gate allowed an approve but no decision was recorded.
+    pub(super) fn approval_gate_orphaned(
+        &self,
+        owner: &Principal,
+        request_id: &str,
+        args_digest: &str,
+        reason: &str,
+    ) -> anyhow::Result<()> {
+        self.record(
+            "approval_gate_orphaned",
+            serde_json::json!({
+                "owner": owner,
+                "request_id": request_id,
+                "args_digest": args_digest,
+                "outcome": "error",
+                "reason": reason,
+            }),
+        )
+    }
+    /// Gateway receipt for one mounted owner route call. No body, no session.
+    pub(super) fn owner_route_receipt(
+        &self,
+        owner: &Principal,
+        prefix: &str,
+        status: u16,
+        outcome: &str,
+    ) -> anyhow::Result<()> {
+        self.record(
+            "owner_route",
+            serde_json::json!({
+                "owner": owner,
+                "prefix": prefix,
+                "status": status,
+                "outcome": outcome,
+            }),
+        )
+    }
+    /// Fixed-schema record written by a mounted handler; fields pre-validated.
+    pub(super) fn owner_route_event(
+        &self,
+        owner: &Principal,
+        prefix: &str,
+        record: &crate::operator_hooks::OwnerRouteAudit<'_>,
+    ) -> anyhow::Result<()> {
+        use crate::operator_hooks::AuditOutcome;
+        self.record(
+            "owner_route_event",
+            serde_json::json!({
+                "owner": owner,
+                "prefix": prefix,
+                "event": record.event,
+                "outcome": match record.outcome {
+                    AuditOutcome::Ok => "ok",
+                    AuditOutcome::Denied => "denied",
+                    AuditOutcome::Error => "error",
+                },
+                "request_id": record.request_id,
+                "args_digest": record.args_digest,
+                "reason": record.reason,
+            }),
+        )
+    }
     pub(super) fn verify_result(
         &self,
         issuer: &str,
