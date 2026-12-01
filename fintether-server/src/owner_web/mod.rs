@@ -1956,6 +1956,7 @@ mod tests {
     mod approvals;
     mod cimd;
     mod mcp;
+    mod operator_hooks;
     mod owner_app;
     mod pairing;
     mod standard_medium;
