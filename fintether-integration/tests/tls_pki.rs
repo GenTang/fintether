@@ -1,3 +1,6 @@
+// Shared by several test binaries; each one uses only part of it.
+#![allow(dead_code)]
+
 use std::path::Path;
 
 use rcgen::generate_simple_self_signed;

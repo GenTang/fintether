@@ -89,6 +89,10 @@ impl Limits {
             }
         }
     }
+    #[cfg(test)]
+    pub(super) fn source_failures(&self, ip: IpAddr) -> u32 {
+        self.sources.get(&ip).map_or(0, |b| b.failures)
+    }
 }
 
 #[cfg(test)]

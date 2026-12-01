@@ -1,6 +1,8 @@
 //! Owner-only canonical approval UI. Only signed paused reads may continue.
+use super::hooks::GateFacts;
 use super::pairing::{json_response, OwnerGuard};
 use super::*;
+use crate::operator_hooks::{ApprovalChannel, OperatorHooks};
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -14,7 +16,12 @@ struct Decision {
     assertion: Option<String>,
 }
 
-fn approval_decision_form(req: &Request<String>) -> Result<HashMap<String, String>, StatusCode> {
+/// Field allowlist depends on the decision: deny never needs or accepts a
+/// `password`; approve accepts one only when the installed gate asks for it.
+fn approval_decision_form(
+    req: &Request<String>,
+    password_confirmation: bool,
+) -> Result<HashMap<String, String>, StatusCode> {
     let decision = {
         let mut found: Option<String> = None;
         for (key, value) in url::form_urlencoded::parse(req.body().as_bytes()) {
@@ -27,8 +34,17 @@ fn approval_decision_form(req: &Request<String>) -> Result<HashMap<String, Strin
         }
         found.ok_or(StatusCode::BAD_REQUEST)?
     };
-    let _ = decision;
-    form(req, &["csrf", "request_id", "args_digest", "decision"])
+    let with_password = password_confirmation
+        && decision == "approve"
+        && url::form_urlencoded::parse(req.body().as_bytes()).any(|(key, _)| key == "password");
+    if with_password {
+        form(
+            req,
+            &["csrf", "request_id", "args_digest", "decision", "password"],
+        )
+    } else {
+        form(req, &["csrf", "request_id", "args_digest", "decision"])
+    }
 }
 
 impl OwnerApp {
@@ -36,7 +52,13 @@ impl OwnerApp {
         &self,
         req: Request<String>,
         id: String,
+        peer: SocketAddr,
+        hooks: Option<Arc<OperatorHooks>>,
     ) -> Result<Response<String>, StatusCode> {
+        let gate = hooks.as_ref().and_then(|h| h.approval_gate.clone());
+        let password_confirmation = gate
+            .as_ref()
+            .is_some_and(|g| g.requires_password_confirmation());
         let path = req.uri().path();
         let (prefix, rest) = if let Some(v) = path.strip_prefix("/v1/approvals/") {
             (true, v)
@@ -88,24 +110,37 @@ impl OwnerApp {
                     hidden("args_digest", &a.args_digest)
                 );
                 let action = format!("/v1/approvals/{}/decision", escape(&a.request_id));
-                body.push_str(&format!(
-                    "<form method=\"post\" action=\"{action}\">{hidden_fields}<button name=\"decision\" value=\"approve\">Approve this exact call</button><button name=\"decision\" value=\"deny\">Deny</button></form>"
-                ));
+                if gate.is_some() {
+                    let password = if password_confirmation {
+                        "<label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\" required></label>"
+                    } else {
+                        ""
+                    };
+                    body.push_str(&format!(
+                        "<form method=\"post\" action=\"{action}\">{hidden_fields}{password}<button name=\"decision\" value=\"approve\">Approve this exact call</button></form><form method=\"post\" action=\"{action}\">{hidden_fields}<button name=\"decision\" value=\"deny\">Deny</button></form>"
+                    ));
+                } else {
+                    body.push_str(&format!(
+                        "<form method=\"post\" action=\"{action}\">{hidden_fields}<button name=\"decision\" value=\"approve\">Approve this exact call</button><button name=\"decision\" value=\"deny\">Deny</button></form>"
+                    ));
+                }
             }
             return Ok(html(200, &body));
         }
         if req.method() == "POST" && decide && prefix {
             let is_json = one_header(&req, "content-type") == Some("application/json");
-            let (body, csrf) = if is_json {
+            let (body, csrf, password, channel) = if is_json {
                 (
                     serde_json::from_str::<Decision>(req.body())
                         .map_err(|_| StatusCode::BAD_REQUEST)?,
                     one_header(&req, "x-csrf-token")
                         .ok_or(StatusCode::FORBIDDEN)?
                         .to_owned(),
+                    None,
+                    ApprovalChannel::Json,
                 )
             } else {
-                let f = approval_decision_form(&req)?;
+                let mut f = approval_decision_form(&req, password_confirmation)?;
                 (
                     Decision {
                         request_id: f["request_id"].clone(),
@@ -114,6 +149,8 @@ impl OwnerApp {
                         assertion: None,
                     },
                     f["csrf"].clone(),
+                    f.remove("password"),
+                    ApprovalChannel::Form,
                 )
             };
             if body.request_id != request {
@@ -129,15 +166,64 @@ impl OwnerApp {
                 fresh: true,
             };
             self.check_owner_guard(&owner_guard)?;
-            let key = self.signer.signing_key_id().to_owned();
-            let digest = body.args_digest.clone();
-            let decision = body.decision.clone();
-            let decision_for_store = decision.clone();
-            let record = self
-                .pairing_work(Some(owner_guard), move |s, owner, now| {
+            let record = if let Some(gate) = gate.filter(|_| body.decision == "approve") {
+                let mut facts = GateFacts {
+                    owner: self
+                        .state
+                        .lock()
+                        .owner
+                        .clone()
+                        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?,
+                    session_ref: Some(session::storage_key(&id)),
+                    request_id: request,
+                    args_digest: body.args_digest.clone(),
+                    channel,
+                    password_confirmed: false,
+                };
+                let permit = self.hook_permit(&facts)?;
+                if channel == ApprovalChannel::Form && password_confirmation {
+                    let Some(password) = password.filter(|p| !p.is_empty()) else {
+                        return Err(self.refuse_approve(
+                            &facts,
+                            StatusCode::FORBIDDEN,
+                            "password_missing",
+                        ));
+                    };
+                    match self
+                        .password_work(peer.ip(), PasswordWork::Verify(password))
+                        .await
+                    {
+                        Ok(principal) if principal == facts.owner => {
+                            facts.password_confirmed = true;
+                        }
+                        Ok(_) | Err(StatusCode::UNAUTHORIZED) => {
+                            return Err(self.refuse_approve(
+                                &facts,
+                                StatusCode::FORBIDDEN,
+                                "password_rejected",
+                            ));
+                        }
+                        Err(status) => {
+                            return Err(self.refuse_approve(
+                                &facts,
+                                status,
+                                "password_unavailable",
+                            ));
+                        }
+                    }
+                }
+                self.gated_approve(gate, &facts, Some(owner_guard), permit)
+                    .await?
+            } else {
+                let key = self.signer.signing_key_id().to_owned();
+                let digest = body.args_digest.clone();
+                let decision = body.decision.clone();
+                let decision_for_store = decision.clone();
+                self.pairing_work(Some(owner_guard), move |s, owner, now| {
                     s.decide_approval(&owner, &request, &digest, &decision_for_store, &key, now)
                 })
-                .await?;
+                .await?
+            };
             self.owner_audit
                 .approval(&record)
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
@@ -153,6 +239,7 @@ impl OwnerApp {
     pub(super) async fn approval_decision_integrator(
         &self,
         req: Request<String>,
+        hooks: Option<Arc<OperatorHooks>>,
     ) -> Result<Response<String>, StatusCode> {
         if req.headers().contains_key("cookie") {
             return Err(StatusCode::UNAUTHORIZED);
@@ -212,9 +299,30 @@ impl OwnerApp {
                 "ok",
             )
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let key = self.signer.signing_key_id().to_owned();
-        let record = self
-            .pairing_work(None, move |s, owner, now| {
+        let gate = hooks
+            .and_then(|h| h.approval_gate.clone())
+            .filter(|_| body.decision == "approve");
+        let record = if let Some(gate) = gate {
+            let facts = GateFacts {
+                owner,
+                session_ref: None,
+                request_id: request,
+                args_digest: body.args_digest.clone(),
+                channel: ApprovalChannel::SignedAssertion,
+                password_confirmed: false,
+            };
+            if gate.requires_password_confirmation() {
+                return Err(self.refuse_approve(
+                    &facts,
+                    StatusCode::FORBIDDEN,
+                    "signed_assertion_refused",
+                ));
+            }
+            let permit = self.hook_permit(&facts)?;
+            self.gated_approve(gate, &facts, None, permit).await?
+        } else {
+            let key = self.signer.signing_key_id().to_owned();
+            self.pairing_work(None, move |s, owner, now| {
                 s.decide_approval(
                     &owner,
                     &request,
@@ -224,7 +332,8 @@ impl OwnerApp {
                     now,
                 )
             })
-            .await?;
+            .await?
+        };
         self.owner_audit
             .approval(&record)
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;

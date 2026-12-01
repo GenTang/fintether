@@ -874,7 +874,7 @@ async fn mcp_delegate_owner_map_not_evicted_by_other_tenant() -> anyhow::Result<
             .await?;
         let dev_a = enroll["device_id"].as_str().unwrap();
         let token = enroll["device_token"].as_str().unwrap();
-        let gw_pk = gateway_pubkey_hex_from_enroll(&enroll)?;
+        let _gw_pk = gateway_pubkey_hex_from_enroll(&enroll)?;
         let mut daemon = Command::new(bin("fintetherd")?);
         daemon.env("FINTETHER_DEVICE_TOKEN", token);
         pin_gateway_pubkey(&mut daemon, &enroll)?;

@@ -268,7 +268,7 @@ async fn tls_cert_rotation_reconnect_with_spki_pin() -> anyhow::Result<()> {
         write_private_file(&policy_path, POLICY_ALLOW_READ)?;
 
         let mut daemon = Command::new(bin("fintetherd")?)
-            .env("FINTETHER_DEVICE_TOKEN", &token)
+            .env("FINTETHER_DEVICE_TOKEN", token)
             .env("FINTETHER_GATEWAY_PUBKEY_HEX", gw_pk)
             .env("FINTETHER_ALLOW_INSECURE_PLAINTEXT", "1")
             .env("FINTETHER_TLS_CA_FILE", &ca)
@@ -304,7 +304,7 @@ async fn tls_cert_rotation_reconnect_with_spki_pin() -> anyhow::Result<()> {
         let _ = daemon.kill();
         let _ = daemon.wait();
         daemon = Command::new(bin("fintetherd")?)
-            .env("FINTETHER_DEVICE_TOKEN", &token)
+            .env("FINTETHER_DEVICE_TOKEN", token)
             .env("FINTETHER_GATEWAY_PUBKEY_HEX", gw_pk)
             .env("FINTETHER_ALLOW_INSECURE_PLAINTEXT", "1")
             .env("FINTETHER_TLS_CA_FILE", &ca)
@@ -415,7 +415,7 @@ async fn tls_spki_pin_mismatch_rejects_connection() -> anyhow::Result<()> {
 
         let wrong_pin = "0000000000000000000000000000000000000000000000000000000000000000";
         let mut bad = Command::new(bin("fintetherd")?)
-            .env("FINTETHER_DEVICE_TOKEN", &token)
+            .env("FINTETHER_DEVICE_TOKEN", token)
             .env("FINTETHER_GATEWAY_PUBKEY_HEX", gw_pk)
             .env("FINTETHER_ALLOW_INSECURE_PLAINTEXT", "1")
             .env("FINTETHER_TLS_CA_FILE", &ca)

@@ -3,7 +3,7 @@
 #![cfg(unix)]
 
 #[path = "harness/bin_util.rs"]
-#[allow(dead_code, unused_imports)]
+#[allow(unused_imports)]
 mod bin_util;
 
 use std::{

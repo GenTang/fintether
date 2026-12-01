@@ -1867,8 +1867,7 @@ mod approval_tests {
             std::fs::read_to_string(root.join("a.txt")).unwrap(),
             "APPROVED_READ_ORACLE"
         );
-        let mut hostile_call_id = 0x100u32;
-        for field in [
+        for (field, hostile_call_id) in [
             "request_id",
             "device_id",
             "call_id",
@@ -1879,10 +1878,12 @@ mod approval_tests {
             "expires_at",
             "decided_at",
             "decision",
-        ] {
+        ]
+        .into_iter()
+        .zip(0x100u32..)
+        {
             let mut ci = c.clone();
             ci.call_id = format!("00000000-0000-0000-0000-{hostile_call_id:012x}");
-            hostile_call_id += 1;
             let ai = r
                 .execute(&ci, "device", d.path(), Some(&identity.owner))
                 .await
@@ -2149,8 +2150,7 @@ mod approval_tests {
             .approval
             .unwrap();
         assert!(!root.join("approved.txt").exists());
-        let mut hostile_call_id = 0x100u32;
-        for field in [
+        for (field, hostile_call_id) in [
             "request_id",
             "device_id",
             "call_id",
@@ -2161,10 +2161,12 @@ mod approval_tests {
             "expires_at",
             "decided_at",
             "decision",
-        ] {
+        ]
+        .into_iter()
+        .zip(0x100u32..)
+        {
             let mut ci = c.clone();
             ci.call_id = format!("00000000-0000-0000-0000-{hostile_call_id:012x}");
-            hostile_call_id += 1;
             let ai = reader
                 .execute(&ci, "device", dir.path(), Some(&identity.owner))
                 .await

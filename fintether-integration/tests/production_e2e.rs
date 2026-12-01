@@ -132,7 +132,7 @@ async fn tls_wss_connect_and_audit_chain_verifies() -> anyhow::Result<()> {
     )?;
 
     let daemon = Command::new(bin("fintetherd")?)
-        .env("FINTETHER_DEVICE_TOKEN", &token)
+        .env("FINTETHER_DEVICE_TOKEN", token)
         .env("FINTETHER_TLS_CA_FILE", &ca)
         .args([
             "--gateway-ws",
@@ -171,7 +171,7 @@ async fn tls_wss_connect_and_audit_chain_verifies() -> anyhow::Result<()> {
 
     let wrong_ca = write_pem(&tls_dir, "wrong-ca.pem", &pki.wrong_ca_pem)?;
     let mut bad = Command::new(bin("fintetherd")?)
-        .env("FINTETHER_DEVICE_TOKEN", &token)
+        .env("FINTETHER_DEVICE_TOKEN", token)
         .env("FINTETHER_TLS_CA_FILE", &wrong_ca)
         .args([
             "--gateway-ws",

@@ -125,7 +125,7 @@ impl TestEnv {
         let gateway_public_key = enroll
             .get("gateway_public_key")
             .and_then(|v| v.as_str())
-            .and_then(|h| fintether_agent::reconnect::parse_gateway_pubkey(h));
+            .and_then(fintether_agent::reconnect::parse_gateway_pubkey);
 
         Ok(Self {
             ws_addr,

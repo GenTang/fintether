@@ -49,46 +49,15 @@ impl OwnerApp {
         T: Send + 'static,
         F: FnOnce(&mut PairingStore, Principal, i64) -> Result<T, PairingError> + Send + 'static,
     {
-        let permit = self
-            .pairing_jobs
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let store = self.pairing_store.clone();
-        let state = self.state.clone();
-        let clock = self.clock.clone();
-        tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            let mut store = store.lock();
-            let now = clock.now();
-            let owner = {
-                let mut state = state.lock();
-                let owner = state.owner.clone().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-                if let Some(guard) = guard {
-                    let session = state
-                        .sessions
-                        .get(&guard.id, now)
-                        .ok_or(StatusCode::UNAUTHORIZED)?;
-                    if session.principal != owner || (guard.fresh && !session.fresh(now)) {
-                        return Err(StatusCode::UNAUTHORIZED);
-                    }
-                    if let Some(csrf) = guard.csrf {
-                        if !session::secret_eq(&session.csrf, &csrf) {
-                            return Err(StatusCode::FORBIDDEN);
-                        }
-                    }
-                }
-                owner
-            };
-            // Authorization linearizes here after pool/store acquisition, not
-            // when queued. Do not hold the async-facing session mutex over IO.
-            let now_ms = now
-                .checked_mul(1000)
-                .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-            work(&mut store, owner, now_ms).map_err(pairing_error)
-        })
-        .await
-        .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE))
+        self.pairing_worker().run(guard, work).await
+    }
+    pub(super) fn pairing_worker(&self) -> PairingWorker {
+        PairingWorker {
+            jobs: self.pairing_jobs.clone(),
+            store: self.pairing_store.clone(),
+            state: self.state.clone(),
+            clock: self.clock.clone(),
+        }
     }
     pub(super) async fn pairing_owner_mint(
         &self,
@@ -407,7 +376,7 @@ impl OwnerApp {
         Ok(html(200, &body))
     }
 }
-fn pairing_error(error: PairingError) -> StatusCode {
+pub(super) fn pairing_error(error: PairingError) -> StatusCode {
     match error {
         PairingError::NotFound => StatusCode::NOT_FOUND,
         PairingError::Invalid => StatusCode::BAD_REQUEST,
@@ -464,4 +433,65 @@ fn record_expired_pairings(
             .map_err(|_| PairingError::Storage)?;
     }
     Ok(())
+}
+
+/// Owned handles for pairing store work, usable from spawned hook tasks.
+#[derive(Clone)]
+pub(super) struct PairingWorker {
+    jobs: Arc<Semaphore>,
+    store: Arc<Mutex<PairingStore>>,
+    state: Arc<Mutex<WebState>>,
+    clock: Arc<dyn Clock>,
+}
+impl PairingWorker {
+    pub(super) async fn run<T, F>(
+        &self,
+        guard: Option<OwnerGuard>,
+        work: F,
+    ) -> Result<T, StatusCode>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut PairingStore, Principal, i64) -> Result<T, PairingError> + Send + 'static,
+    {
+        let permit = self
+            .jobs
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let store = self.store.clone();
+        let state = self.state.clone();
+        let clock = self.clock.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            let mut store = store.lock();
+            let now = clock.now();
+            let owner = {
+                let mut state = state.lock();
+                let owner = state.owner.clone().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+                if let Some(guard) = guard {
+                    let session = state
+                        .sessions
+                        .get(&guard.id, now)
+                        .ok_or(StatusCode::UNAUTHORIZED)?;
+                    if session.principal != owner || (guard.fresh && !session.fresh(now)) {
+                        return Err(StatusCode::UNAUTHORIZED);
+                    }
+                    if let Some(csrf) = guard.csrf {
+                        if !session::secret_eq(&session.csrf, &csrf) {
+                            return Err(StatusCode::FORBIDDEN);
+                        }
+                    }
+                }
+                owner
+            };
+            // Authorization linearizes here after pool/store acquisition, not
+            // when queued. Do not hold the async-facing session mutex over IO.
+            let now_ms = now
+                .checked_mul(1000)
+                .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+            work(&mut store, owner, now_ms).map_err(pairing_error)
+        })
+        .await
+        .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE))
+    }
 }
