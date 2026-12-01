@@ -40,7 +40,7 @@ The installer prints a `PATH` export if needed; it does **not** edit your shell 
 3. **macOS:** `bash packaging/device/macos/install.sh ~/Downloads/fintetherd-v<version>-macos-arm64.tar.gz` (wraps the root `install.sh`).
 4. **Linux:** extract and copy `fintetherd` to `~/.local/bin`, or use the installer with a local path: `sh install.sh /path/to/archive.tar.gz`.
 
-Binaries are **unsigned**. Until a release is published, [build from source](build-from-source.md).
+Binaries are **unsigned**. Download from the [Releases page](https://github.com/finogeeks/fintether/releases) or use the [device agent skill](../skills/fintetherd-setup/SKILL.md). [Build from source](build-from-source.md) is for developers only.
 
 ### macOS: allow an unsigned download
 

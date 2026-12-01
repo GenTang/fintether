@@ -39,16 +39,17 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 | 我想… | 去這裡 |
 |---|---|
+| **把安裝交給智慧代理**（無需 Rust；閘道器與裝置兩台機器） | [智慧代理安裝概述](docs/agent-setup.md)（英文）· 技能：[閘道器](skills/fintether-gateway-setup/SKILL.md) · [裝置](skills/fintetherd-setup/SKILL.md)（請固定 tag `v0.1.0`，勿用 `main`） |
 | 先弄懂這些詞（owner origin、TLS 證書、配對、PKCE…） | [概念與術語](docs/concepts.zh-Hans.md) |
 | 開始前先看完整流程 | [快速開始](docs/getting-started.zh-Hans.md) |
-| 先在一臺 Linux 或 Mac 電腦上把所有部分跑一遍（約 15 分鐘） | [快速開始 → 先在一臺電腦上試用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |
+| 可選單機試用（僅 Linux x64 二進制） | [快速開始 → 先在一臺電腦上試用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |
 | 在雲伺服器上部署真正的閘道器，並配置 TLS 證書 | [部署閘道器](docs/gateway-setup.zh-Hans.md) |
 | 在裝置上安裝並執行 `fintetherd`，弄懂每個引數 | [fintetherd 使用指南](docs/fintetherd.zh-Hans.md) |
 | 允許裝置連線我的閘道器，審批AI 代理的操作 | [配對與審批](docs/pairing-and-approvals.zh-Hans.md) |
 | 讓 Cursor、Codex 或我自己的AI 代理連線閘道器 | [接入AI 代理](docs/connect-an-agent.zh-Hans.md) |
 | 在裝置上加上 FinShield | [與 fintetherd 一起使用 FinShield](docs/finshield.zh-Hans.md) |
 | 更新 fintetherd 或閘道器 | [更新](docs/updating.zh-Hans.md) |
-| 從原始碼編譯 | [從原始碼構建（進階）](docs/build-from-source.zh-Hans.md) |
+| 從原始碼編譯（**僅供開發者**，非智慧代理路徑） | [從原始碼構建（進階）](docs/build-from-source.zh-Hans.md) |
 
 ### 五個步驟一覽
 
@@ -78,7 +79,7 @@ FinTether 決定AI 代理可以在裝置上呼叫*哪些*工具；FinShield 用�
 - **裝置必須線上。**如果裝置休眠或 `fintetherd connect` 沒在執行，這次工具呼叫會立即失敗，沒有離線佇列。AI 代理的其他工作不受影響。
 - **限制由你來設計。**資料夾、策略、審批和 FinShield 是你收緊AI 代理能力範圍的手段。把兩臺電腦連起來，本身並不提供任何保護。
 - **目前支援的平臺：**裝置守護程序支援 **macOS（Apple 晶片）** 和 **Linux**。Windows 裝置支援正在開發中，暫不可用。閘道器執行在 Linux 伺服器上（本地試用也可以用 macOS）。
-- **釋出狀態：**FinTether 尚處於 1.0 之前，第一個可下載版本正在準備中。下載的程式**未簽名**，macOS 第一次執行時會出現 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)說明了如何放行）。在版本釋出之前，請[從原始碼構建](docs/build-from-source.zh-Hans.md)。
+- **釋出狀態：**FinTether 尚處於 1.0 之前。**v0.1.0** 已發布於 [Releases 頁面](https://github.com/finogeeks/fintether/releases)，附 `SHA256SUMS`。下載的程式**未簽名**，macOS 第一次執行時會出現 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)說明了如何放行）。首次安裝請使用帶 tag 的 `install.sh` / `install-gateway.sh` 與 [agent-setup.md](docs/agent-setup.md) 中的技能，不要從原始碼構建。
 
 ## 安全概覽
 

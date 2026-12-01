@@ -28,7 +28,7 @@ Published gateway images (same digest across registries when mirrored):
 
 | Registry | Reference |
 |----------|-----------|
-| GHCR | `ghcr.io/geeksfino/fintether-gateway:<version>` |
+| GHCR | `ghcr.io/finogeeks/fintether-gateway:<version>` |
 | Docker Hub | `docker.io/<DOCKERHUB_NAMESPACE>/fintether-gateway:<version>` |
 | Alibaba ACR | `<ACR_REGISTRY>/<ACR_NAMESPACE>/fintether-gateway:<version>` |
 

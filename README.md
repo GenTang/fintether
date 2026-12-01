@@ -39,9 +39,10 @@ How a request travels: the agent calls your gateway's MCP address → the gatewa
 
 | I want to… | Go to |
 |---|---|
+| **Pass setup to my agent** (no Rust; gateway + device on two machines) | [Agent setup overview](docs/agent-setup.md) — skills: [gateway](skills/fintether-gateway-setup/SKILL.md) · [device](skills/fintetherd-setup/SKILL.md) (pin tag `v0.1.0`, not `main`) |
 | Understand the words (owner origin, TLS certificate, pairing, PKCE…) | [Concepts and glossary](docs/concepts.md) |
 | See the whole journey before I start | [Getting started](docs/getting-started.md) |
-| Try everything on one Linux or Mac computer first (about 15 minutes) | [Getting started → Try it locally](docs/getting-started.md#try-it-on-one-computer-first) |
+| Optional same-machine trial (Linux x64 binaries only) | [Getting started → Try it locally](docs/getting-started.md#try-it-on-one-computer-first) |
 | Put a real gateway on a cloud server, with a TLS certificate | [Set up the gateway](docs/gateway-setup.md) |
 | Install `fintetherd` quickly (macOS arm64 / Linux x64) | Pin tag: `curl -fsSL .../v<ver>/install.sh \| env FINTETHER_VERSION=<ver> sh` ([fintetherd guide](docs/fintetherd.md)); `main` URL tracks development |
 | Install the gateway on Linux (root) | [gateway-setup → automated install](docs/gateway-setup.md#automated-install-recommended) (download `install-gateway.sh` from the release tag `v<ver>`, not `main`) |
@@ -50,7 +51,7 @@ How a request travels: the agent calls your gateway's MCP address → the gatewa
 | Point Cursor, Codex or my own agent at the gateway | [Connect an agent](docs/connect-an-agent.md) |
 | Add FinShield on the device | [Use FinShield with fintetherd](docs/finshield.md) |
 | Update fintetherd or the gateway | [Updating](docs/updating.md) |
-| Compile from source | [Build from source (advanced)](docs/build-from-source.md) |
+| Compile from source (**developers only** — not for agents) | [Build from source (advanced)](docs/build-from-source.md) |
 
 ### The five steps, at a glance
 
@@ -79,8 +80,8 @@ Step by step: [docs/finshield.md](docs/finshield.md).
 - **Bring your own agent and model.** FinTether does not ship a chat UI or a model.
 - **The device has to be online.** If the device is asleep or `fintetherd connect` is not running, that tool call fails right away. There is no offline queue. The agent's other work is not affected.
 - **You design the limits.** Folders, policy, approvals and FinShield are how you keep the agent's reach small. Connecting two machines does not by itself protect anything.
-- **Platforms today:** the device daemon supports **macOS (Apple silicon)** and **Linux**. Windows device support is in progress and is not available yet. The gateway runs on a Linux server (macOS also works for a local trial).
-- **Release status:** FinTether is pre-1.0 and its first downloadable release is being prepared. Downloads are **unsigned**, so macOS shows a Gatekeeper warning the first time (the [fintetherd guide](docs/fintetherd.md#macos-allow-an-unsigned-download) shows how to allow it). Until the release is published, [build from source](docs/build-from-source.md).
+- **Platforms today:** the device daemon supports **macOS (Apple silicon)** and **Linux x86_64**. Windows device support is in progress and is not available yet. The production gateway runs on **Linux x64 or arm64**; release tarballs exist for both. There is no macOS gateway binary in v0.1.0.
+- **Release status:** FinTether is pre-1.0. **v0.1.0** is published on the [Releases page](https://github.com/finogeeks/fintether/releases) with `SHA256SUMS`. Downloads are **unsigned**, so macOS shows a Gatekeeper warning the first time (the [fintetherd guide](docs/fintetherd.md#macos-allow-an-unsigned-download) shows how to allow it). Use tagged `install.sh` / `install-gateway.sh` and the agent skills above — not a Rust compile — for first-time setup.
 
 ## Security at a glance
 

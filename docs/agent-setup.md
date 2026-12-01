@@ -1,0 +1,75 @@
+**English** · 简体中文：把智能体引导到 [agent-setup 概述](agent-setup.md) 即可；完整技能见下方两个英文技能文件。
+
+# Agent setup (human overview)
+
+FinTether is usually **two computers**:
+
+| Machine | Role | Typical OS | Agent skill |
+|---|---|---|---|
+| **Gateway host** | Runs `fintether-gateway` (owner pages, OAuth, `/mcp`) | Linux server or cloud VM (x64 or arm64) | [`skills/fintether-gateway-setup/SKILL.md`](../skills/fintether-gateway-setup/SKILL.md) |
+| **Device host** | Runs `fintetherd` (your files and tools) | macOS Apple silicon or Linux x64 | [`skills/fintetherd-setup/SKILL.md`](../skills/fintetherd-setup/SKILL.md) |
+
+Run **one skill per machine**. Paste the skill into the agent that is working **on that machine** (SSH session on the gateway VM, local agent on your MacBook, and so on). Do not ask a single agent on one machine to do both roles unless you intentionally use the optional same-machine trial (see below).
+
+## What to hand your agent
+
+1. Read this page once yourself.
+2. Pin a **release tag** (not `main`). Until a tag includes these files, use the paths in your checkout of that tag:
+   - Gateway Linux: `https://raw.githubusercontent.com/finogeeks/fintether/v0.1.0/skills/fintether-gateway-setup/SKILL.md`
+   - Device Mac or Linux: `https://raw.githubusercontent.com/finogeeks/fintether/v0.1.0/skills/fintetherd-setup/SKILL.md`
+3. Set `FINTETHER_VERSION=0.1.0` (or your chosen tag) in the conversation so the agent fetches installers and `SHA256SUMS` from the same tag on [GitHub Releases](https://github.com/finogeeks/fintether/releases).
+
+You do **not** need Rust, `cargo`, `rustup`, or Xcode Command Line Tools for this path. Installers download signed release checksums and musl binaries only.
+
+## Order of work
+
+1. **Gateway machine** — DNS (grey-cloud on Cloudflare), TLS PEMs on the server, `install-gateway.sh`, owner setup (human password in browser over SSH tunnel), gateway verification script.
+2. **Device machine** — `install.sh`, explicit `--data-dir`, policy file, human `fintetherd pair` in a real terminal, `fintetherd connect`, device verification script.
+3. **Agent registration** — [connect-an-agent.md](connect-an-agent.md) (browser OAuth). Optional for “is FinTether working?”; required to attach Cursor/Codex.
+
+Tell the device skill the gateway **owner origin** (for example `https://gw.example.com:8788`) before pairing.
+
+## What “done” looks like
+
+| Check | How |
+|---|---|
+| Gateway advertises MCP | `scripts/fintether-gateway-verify.sh` (well-known OAuth resource JSON) |
+| Device paired and connected | `scripts/fintether-device-verify.sh` (`pairing.json`, connect log line) |
+| Audit chain (gateway) | `fintether-cli audit-verify` on gateway audit log (included in gateway verify when CLI is present) |
+| End-to-end read (optional) | Register an agent and `fs_read` a fixture — see [connect-an-agent.md](connect-an-agent.md) |
+
+## What agents must **never** do
+
+- Install or require **Rust** / **cargo** / compile-from-source for setup.
+- Use **`docker pull`** / **`docker-compose.yml`** / GHCR images for Standard `--owner-origin` production setup (those paths are legacy token / test harness only).
+- Set **`FINTETHER_INSECURE_SKIP_CHECKSUM`** or any **`FINTETHER_INSECURE_*`** / **`FINTETHER_ALLOW_UNPINNED_GATEWAY`** flag.
+- Pass a **pairing code** on the CLI or in the environment (`fintetherd pair` is TTY-only).
+- **`curl | sh`** for `install-gateway.sh` (download, read, then `sudo sh`).
+- Silently run **`sudo`**, **`ufw`**, **`certbot`**, or **`xattr -c`** — print commands and wait for the human.
+- Overwrite existing **`/etc/fintether/gateway.env`**, TLS PEMs, shell rc, LaunchAgents, or another install’s data directory.
+- Omit **`--data-dir`** on `fintetherd` (default is `./fintetherd-data` in the current directory).
+
+## Platform limits at v0.1.0
+
+| Asset | Available | Not available |
+|---|---|---|
+| Gateway | Linux x64, Linux arm64 | macOS gateway, Windows |
+| `fintetherd` | macOS arm64, Linux x64 | Linux arm64, Windows, Intel Mac |
+| `fintether-cli` | Inside Linux **gateway** tarballs | macOS (use gateway host for `audit-verify`) |
+
+If a platform has no published binary, the skill **stops** and says so. There is **no cargo fallback**.
+
+## Optional: same-machine trial (Linux x64 only)
+
+You may run gateway and device on **one** Linux x64 machine for learning. This is **not** the default two-machine layout. macOS cannot run a release gateway binary in v0.1.0 — there is no same-machine Mac trial with binaries only. For a developer compile walkthrough, see [standard-quickstart.md](standard-quickstart.md) (Rust required — not an agent path).
+
+## Rollback
+
+Skills use an **isolated data directory** they create (or a path you assign). Rollback is: stop gateway/device processes the skill started, then remove **only** that directory. Do not delete `/var/lib/fintether` or another user’s Application Support tree unless this install created them and you intend a full uninstall.
+
+## More detail
+
+- Gateway operator guide: [gateway-setup.md](gateway-setup.md)
+- Device guide: [fintetherd.md](fintetherd.md)
+- Developer source build: [build-from-source.md](build-from-source.md)
+- Scripted developer contract test: [standard-quickstart.md](standard-quickstart.md)

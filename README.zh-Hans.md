@@ -39,16 +39,17 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 | 我想… | 去这里 |
 |---|---|
+| **把安装交给智能体**（无需 Rust；网关与设备两台机器） | [智能体安装概述](docs/agent-setup.md)（英文）· 技能：[网关](skills/fintether-gateway-setup/SKILL.md) · [设备](skills/fintetherd-setup/SKILL.md)（请固定 tag `v0.1.0`，勿用 `main`） |
 | 先弄懂这些词（owner origin、TLS 证书、配对、PKCE…） | [概念与术语](docs/concepts.zh-Hans.md) |
 | 开始前先看完整流程 | [快速开始](docs/getting-started.zh-Hans.md) |
-| 先在一台 Linux 或 Mac 电脑上把所有部分跑一遍（约 15 分钟） | [快速开始 → 先在一台电脑上试用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |
+| 可选单机试用（仅 Linux x64 二进制） | [快速开始 → 先在一台电脑上试用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |
 | 在云服务器上部署真正的网关，并配置 TLS 证书 | [部署网关](docs/gateway-setup.zh-Hans.md) |
 | 在设备上安装并运行 `fintetherd`，弄懂每个参数 | [fintetherd 使用指南](docs/fintetherd.zh-Hans.md) |
 | 允许设备连接我的网关，审批智能体的操作 | [配对与审批](docs/pairing-and-approvals.zh-Hans.md) |
 | 让 Cursor、Codex 或我自己的智能体连接网关 | [接入智能体](docs/connect-an-agent.zh-Hans.md) |
 | 在设备上加上 FinShield | [与 fintetherd 一起使用 FinShield](docs/finshield.zh-Hans.md) |
 | 更新 fintetherd 或网关 | [更新](docs/updating.zh-Hans.md) |
-| 从源码编译 | [从源码构建（进阶）](docs/build-from-source.zh-Hans.md) |
+| 从源码编译（**仅供开发者**，非智能体路径） | [从源码构建（进阶）](docs/build-from-source.zh-Hans.md) |
 
 ### 五个步骤一览
 
@@ -78,7 +79,7 @@ FinTether 决定智能体可以在设备上调用*哪些*工具；FinShield 用�
 - **设备必须在线。**如果设备休眠或 `fintetherd connect` 没在运行，这次工具调用会立即失败，没有离线队列。智能体的其他工作不受影响。
 - **限制由你来设计。**文件夹、策略、审批和 FinShield 是你收紧智能体能力范围的手段。把两台电脑连起来，本身并不提供任何保护。
 - **目前支持的平台：**设备守护进程支持 **macOS（Apple 芯片）** 和 **Linux**。Windows 设备支持正在开发中，暂不可用。网关运行在 Linux 服务器上（本地试用也可以用 macOS）。
-- **发布状态：**FinTether 尚处于 1.0 之前，第一个可下载版本正在准备中。下载的程序**未签名**，macOS 第一次运行时会出现 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)说明了如何放行）。在版本发布之前，请[从源码构建](docs/build-from-source.zh-Hans.md)。
+- **发布状态：**FinTether 尚处于 1.0 之前。**v0.1.0** 已发布在 [Releases 页面](https://github.com/finogeeks/fintether/releases)，附 `SHA256SUMS`。下载的程序**未签名**，macOS 第一次运行时会出现 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)说明了如何放行）。首次安装请使用带 tag 的 `install.sh` / `install-gateway.sh` 与 [agent-setup.md](docs/agent-setup.md) 中的技能，不要从源码编译。
 
 ## 安全概览
 

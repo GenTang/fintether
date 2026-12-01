@@ -1,6 +1,8 @@
 # FinTether Standard: self-hosted quickstart (Linux and macOS)
 
-This is the supported first-run path for the **Standard** edition. You run one owner-protected gateway and one or more paired `fintetherd` device daemons. An AI agent (an OAuth MCP client) can then read files you expose. It can write only after you approve each write in the owner pages. No external identity provider, SSO or paid service is needed.
+> **Not for first-time users or setup agents.** Operators should use [agent-setup.md](agent-setup.md) with release binaries (no Rust). This document is a **developer contract test**: it builds from source with `cargo`, requires a git clone, and uses three terminals. AI agents must not follow this path for installation.
+
+You run one owner-protected gateway and one or more paired `fintetherd` device daemons. An AI agent (an OAuth MCP client) can then read files you expose. It can write only after you approve each write in the owner pages. No external identity provider, SSO or paid service is needed.
 
 **Agent harness:** FinClaw is **not** required. Use any harness that can complete OAuth 2.1 + PKCE and call `POST /mcp`, or see [agent-harnesses.md](agent-harnesses.md) for FinClaw (reference), legacy bearer MCP, and other clients.
 
@@ -39,7 +41,6 @@ After §5 owner sign-in, persist CSRF for later terminals: `printf '%s' "$OCSRF"
 **Get the source**
 
 ```sh
-# Private until publication: needs GitHub access (e.g. `gh auth login` or a PAT).
 git clone https://github.com/finogeeks/fintether.git
 cd fintether    # repository root for all following steps
 ```

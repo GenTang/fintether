@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/finogeeks/fintether/main/install.sh
 3. **macOS：**`bash packaging/device/macos/install.sh ~/Downloads/...`（调用仓库根目录 `install.sh`）。
 4. **Linux：**解压后复制到 `~/.local/bin/`，或 `sh install.sh /path/to/archive.tar.gz`。
 
-程序**未经签名**。发布前请[从源码构建](build-from-source.zh-Hans.md)。
+程序**未经签名**。请从 [Releases 页面](https://github.com/finogeeks/fintether/releases) 下载，或使用英文设备技能 [skills/fintetherd-setup/SKILL.md](../skills/fintetherd-setup/SKILL.md)。[从源码构建](build-from-source.zh-Hans.md) 仅供开发者。
 
 ### macOS：允许运行未签名的程序
 
