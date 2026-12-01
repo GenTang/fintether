@@ -5,6 +5,9 @@
 # kind is one of: linux-server | linux-gateway-x64 | linux-gateway-arm64 | linux-daemon | macos-daemon | windows-daemon
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+export COPYFILE_DISABLE=1
 
 if [[ $# -lt 4 ]]; then
   echo "usage: $0 <version> <kind> <dest-dir> <binary> [binary...]" >&2
@@ -79,6 +82,8 @@ for bin in "$@"; do
   fi
 done
 
+find "$stage" -name '._*' -delete
+
 if [[ -f "$ROOT/LICENSE" ]]; then
   cp "$ROOT/LICENSE" "$stage/"
 fi
@@ -103,6 +108,20 @@ Build, configure, and operate from source documentation:
 - https://github.com/finogeeks/fintether/blob/main/docs/production-deployment.md
 README
 
+find "$stage" -name '._*' -delete
+
+tar_create_root_owned() {
+  local archive="$1"
+  local bundle="$2"
+  if tar --version 2>/dev/null | grep -qi GNU; then
+    COPYFILE_DISABLE=1 tar -C "$DEST_DIR" -czf "$archive" \
+      --owner=0 --group=0 --numeric-owner "$bundle"
+  else
+    COPYFILE_DISABLE=1 tar -C "$DEST_DIR" -czf "$archive" \
+      --uid 0 --gid 0 --uname root --gname root "$bundle"
+  fi
+}
+
 case "$KIND" in
   windows-daemon)
     rm -f "${DEST_DIR}/${name}.zip"
@@ -111,7 +130,9 @@ case "$KIND" in
     ;;
   *)
     rm -f "${DEST_DIR}/${name}.tar.gz"
-    tar -C "$DEST_DIR" -czf "${DEST_DIR}/${name}.tar.gz" "$name"
-    echo "wrote ${DEST_DIR}/${name}.tar.gz"
+    archive="${DEST_DIR}/${name}.tar.gz"
+    tar_create_root_owned "$archive" "$name"
+    bash "${SCRIPT_DIR}/check-release-artifact.sh" "$archive"
+    echo "wrote ${archive}"
     ;;
 esac

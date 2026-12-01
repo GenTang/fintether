@@ -117,6 +117,18 @@ bash scripts/promote-release-container.sh <ver> \
 - Root [`Dockerfile`](../Dockerfile) remains the **e2e test harness** only; production gateway packaging uses `packaging/gateway/Dockerfile`.
 - A Windows `fintetherd` build is not produced yet.
 
+## Builder-neutral release binaries and tarballs
+
+Hosted Actions jobs and owner Mac builds should **source** `scripts/release-rustflags.sh` before `cargo build --release` so panic paths and debug metadata use neutral prefixes (`/cargo`, `/rustc`, `/build`, `/home`) instead of the builder’s absolute paths. The helper preserves any `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` already set.
+
+`scripts/package-release.sh` wraps every `.tar.gz` it writes:
+
+- `COPYFILE_DISABLE=1` (no AppleDouble `._*` entries on macOS)
+- root ownership in the archive (`0:0`)
+- `scripts/check-release-artifact.sh` on the tarball (fails on home/username path leaks in binaries, `._*` members, or non-root ownership)
+
+Owner Mac steps are documented in [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md). The **Release packaging hygiene** workflow (path-filtered) runs a reduced Linux and macOS build plus this check on pull requests that touch the packaging scripts.
+
 ## Local release-script tests
 
 Run offline unit checks (no uploads, no Docker required):
