@@ -2,7 +2,9 @@
 
 # Build from source (advanced)
 
-Use this until release archives are published, or if you want to change FinTether. Most users only need the [Getting started](getting-started.md) guide.
+**For developers and contributors only.** First-time operators and AI agents should use [agent-setup.md](agent-setup.md) with release binaries and `install.sh` / `install-gateway.sh` from [GitHub Releases](https://github.com/finogeeks/fintether/releases) — not this page.
+
+Use this path if you want to change FinTether, or to run the scripted [standard-quickstart.md](standard-quickstart.md) contract test from a clone.
 
 ## Linux (Debian/Ubuntu)
 

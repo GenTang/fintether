@@ -9,7 +9,8 @@ This guide has been replaced by the v2 operator docs. Use the table below instea
 | Install and run `fintetherd` | [fintetherd.md](fintetherd.md) |
 | Pair devices and approve agent writes | [pairing-and-approvals.md](pairing-and-approvals.md) |
 | Connect Cursor, Codex, or another MCP client | [connect-an-agent.md](connect-an-agent.md) |
-| Scripted curl quickstart on localhost | [standard-quickstart.md](standard-quickstart.md) |
+| Pass setup to an agent (two machines, binaries only) | [agent-setup.md](agent-setup.md) |
+| Scripted curl quickstart from source (developers) | [standard-quickstart.md](standard-quickstart.md) |
 | Build, tests, Docker Compose harness | [developing.md](developing.md) · [developer-guide.md](developer-guide.md) |
 
-Published Docker gateway images and Mac/Windows device installers are **not** available yet; see [getting-started.md](getting-started.md) and [build-from-source.md](build-from-source.md) until releases ship.
+Release **v0.1.0** binaries and `SHA256SUMS` are on the [Releases page](https://github.com/finogeeks/fintether/releases). Windows device installers are still on hold. **Do not** use the root `docker-compose.yml` or GHCR gateway images for Standard `--owner-origin` production; they are legacy token / e2e paths. See [agent-setup.md](agent-setup.md).

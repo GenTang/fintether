@@ -2,7 +2,9 @@
 
 # 从源码构建（进阶）
 
-在发布压缩包推出之前，或者你想修改 FinTether 时使用。大多数用户只需要阅读[快速开始](getting-started.zh-Hans.md)。
+**仅供开发者与贡献者。**首次部署与智能体应使用 [agent-setup.md](agent-setup.md) 与 [Releases](https://github.com/finogeeks/fintether/releases) 上的二进制安装脚本，不要走本页。
+
+在你要修改 FinTether，或要从克隆运行 [standard-quickstart.md](standard-quickstart.md) 合约测试时使用本指南。
 
 ## Linux（Debian/Ubuntu）
 

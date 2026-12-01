@@ -68,7 +68,7 @@ After the GitHub release `v<ver>` is **published** (not draft) and the git tag e
 
 | Registry | Image reference |
 |----------|-----------------|
-| GitHub Container Registry (source) | `ghcr.io/geeksfino/fintether-gateway:<ver>` |
+| GitHub Container Registry (source) | `ghcr.io/finogeeks/fintether-gateway:<ver>` |
 | Docker Hub | `docker.io/<DOCKERHUB_NAMESPACE>/fintether-gateway:<ver>` |
 | Alibaba Cloud ACR | `<ACR_REGISTRY>/<ACR_NAMESPACE>/fintether-gateway:<ver>` |
 
@@ -82,7 +82,7 @@ If a destination’s variables or secrets are unset, that registry is **skipped*
 
 **Dispatch:** GitHub → Actions → **Publish images** → Run workflow → set `version` to the published semver (no `v` prefix).
 
-**Prerequisite:** `ghcr.io/geeksfino/fintether-gateway:<ver>` must already exist as a manifest list with **exactly** `linux/amd64` and `linux/arm64` (pushed during release promotion, not by this mirror workflow). If `crane manifest` or `crane digest` fails, or platforms are wrong, the job **fails** and does not write to GHCR. The workflow only `crane copy`s that index to Docker Hub and ACR when configured.
+**Prerequisite:** `ghcr.io/finogeeks/fintether-gateway:<ver>` must already exist as a manifest list with **exactly** `linux/amd64` and `linux/arm64` (pushed during release promotion, not by this mirror workflow). If `crane manifest` or `crane digest` fails, or platforms are wrong, the job **fails** and does not write to GHCR. The workflow only `crane copy`s that index to Docker Hub and ACR when configured.
 
 Local equivalent (with `crane`, `gh`, and registry logins; read-only on GHCR):
 

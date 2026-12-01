@@ -25,11 +25,15 @@ https://github.com/user-attachments/assets/10c760e0-1e1f-45a6-811d-98bb4be90afa
 | 智能体 | Cursor、Codex 或 `curl` | 同左 |
 | 程序 | `fintether-gateway`、`fintetherd`，以及本仓库的一份副本（用其中两个辅助脚本） | 同左 |
 
-**获取程序：**FinTether 第一个可下载版本正在准备中。发布后，请从 [Releases 页面](https://github.com/finogeeks/fintether/releases)下载压缩包，并用 `SHA256SUMS` 校验。在此之前，请按[从源码构建](build-from-source.zh-Hans.md)操作（较新的电脑上约 5 分钟）。
+**获取程序：**请从 [Releases 页面](https://github.com/finogeeks/fintether/releases) 下载 **v0.1.0**（或更新 tag）压缩包，并用 `SHA256SUMS` 校验；或使用根目录的 `install.sh` / `install-gateway.sh`（固定同一 tag）。**交给智能体安装**（两台机器、无需 Rust）：[agent-setup.md](agent-setup.md) 与 `skills/` 下英文技能（技能暂从 `main` 获取，安装包与 `install.sh` 固定 **v0.1.0**）。从源码构建仅供开发者：[build-from-source.zh-Hans.md](build-from-source.zh-Hans.md)。
 
 ## 先在一台电脑上试用
 
-这次试用把网关、设备和智能体都放在同一台 Linux 或 Mac 电脑上，使用一次性的测试证书。大约 15 分钟，你会学到之后在正式服务器上要重复的每一步。请在本仓库副本的根目录下运行命令。
+**常规布局是两台机器**（见 [agent-setup.md](agent-setup.md)）。本节为**可选**单机试用。
+
+在 **v0.1.0** 上，只有 **Linux x86_64** 能用发布版二进制在同一台机器上同时跑网关与 `fintetherd`。没有 macOS 网关包，Mac 上无法做纯二进制单机试用。需要编译流程请参阅 [standard-quickstart.md](standard-quickstart.md)（需 Rust，非智能体路径）。
+
+以下单机流程面向 **Linux**：在同一台电脑上跑网关、设备与智能体，使用一次性测试证书。请在本仓库副本根目录运行命令，或在 Linux x64 上把 [agent-setup.md](agent-setup.md) 交给智能体。
 
 ### 1. 生成测试证书
 

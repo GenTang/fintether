@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/10c760e0-1e1f-45a6-811d-98bb4be90afa
 
 | | For a local trial | For a real setup |
 |---|---|---|
-| Gateway machine | Your Linux or Mac computer | A Linux server or cloud VM with a public IP address |
+| Gateway machine | Linux x64 only (optional same-machine trial) | A Linux server or cloud VM (x64 or arm64) with a public IP address |
 | Domain name | Not needed (`localhost`) | A name you control, such as `gw.example.com` |
 | TLS certificate | A test certificate the repo script makes for you | A real one, for example free from Let's Encrypt ([how](gateway-setup.md#2-get-a-tls-certificate)) |
 | Device | The same computer | Any Mac (Apple silicon) or Linux computer. Windows is not supported yet. |
@@ -34,11 +34,17 @@ https://github.com/user-attachments/assets/10c760e0-1e1f-45a6-811d-98bb4be90afa
 
 Installers verify the archive against the single matching line in `SHA256SUMS` from the same release (detects download corruption; **not** a substitute for trusting a compromised release). A local `FINTETHER_DOWNLOAD_BASE` mirror is only as trustworthy as the `SHA256SUMS` file in that folder. Binaries are **unsigned**. Windows device installs are on hold.
 
-For a **production Standard gateway**, prefer the musl **gateway tarballs** or `install-gateway.sh` (not the Docker image). Hosted assets also include gateway Docker images, Linux x64 `fintetherd`, and (after attach) macOS arm64 `fintetherd` — see [releasing.md](releasing.md). Until a release exists, follow [Build from source](build-from-source.md).
+For a **production Standard gateway**, prefer the musl **gateway tarballs** or `install-gateway.sh` (not the Docker image). Hosted assets include gateway Docker images (legacy/test harness), Linux x64 `fintetherd`, and macOS arm64 `fintetherd` — see [releasing.md](releasing.md).
+
+**Agent-guided setup (recommended):** gateway on a Linux server, device on your Mac or Linux PC — [agent-setup.md](agent-setup.md) and the two skills under `skills/` (from `main` until a release tag includes them; pin **`v0.1.0`** for binaries and install scripts). No Rust required.
 
 ## Try it on one computer first
 
-This trial runs the gateway, the device and the agent on one Linux or Mac computer, with a throw-away test certificate. It takes about 15 minutes and teaches you every step you will repeat on a real server. Run the commands from the root of your copy of this repository.
+**Default layout is two machines** (see [agent-setup.md](agent-setup.md)). This section is an **optional** same-machine trial.
+
+At **v0.1.0**, only **Linux x86_64** can run gateway and `fintetherd` from release binaries on one host. There is no macOS gateway tarball, so a binary-only trial on a Mac is not supported. For a compile-based developer walkthrough on macOS, see [standard-quickstart.md](standard-quickstart.md) (Rust required — not an agent path).
+
+This trial runs the gateway, the device and the agent on one Linux computer, with a throw-away test certificate. Run the commands from the root of your copy of this repository, or hand [agent-setup.md](agent-setup.md) to your agent with both skills only if you stay on Linux x64.
 
 ### 1. Make a test certificate
 
