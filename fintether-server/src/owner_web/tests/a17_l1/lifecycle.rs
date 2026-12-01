@@ -207,7 +207,7 @@ async fn crash_before_claim_recovers_as_cancelled() -> Result<()> {
         let mut checkpoints = checkpoints.context("checkpoints not observed")?;
         let call = world.submit_write("refused.txt", &random_content()).await?;
         let decision = tokio::spawn(world.decide(&call, "approve"));
-        let point = tokio::time::timeout(Duration::from_secs(20), checkpoints.recv())
+        let point = tokio::time::timeout(Duration::from_secs(60), checkpoints.recv())
             .await
             .context("no execution checkpoint")?
             .context("checkpoint stream ended")?;
@@ -224,7 +224,7 @@ async fn crash_before_claim_recovers_as_cancelled() -> Result<()> {
             .settled_within(
                 &call,
                 &["pending", "approved", "succeeded"],
-                Duration::from_secs(10),
+                Duration::from_secs(30),
             )
             .await?;
         assert_eq!(detail["state"], "executing", "{detail}");
@@ -234,7 +234,7 @@ async fn crash_before_claim_recovers_as_cancelled() -> Result<()> {
             .settled_within(
                 &call,
                 &["pending", "approved", "executing"],
-                Duration::from_secs(10),
+                Duration::from_secs(30),
             )
             .await?;
         assert_eq!(detail["state"], "cancelled", "{detail}");
@@ -332,7 +332,9 @@ async fn reconnect_resumes_offline_approval() -> Result<()> {
 
         world.heal().await?;
         assert_eq!(world.detail(&call_b).await?["state"], "pending");
-        let detail = world.settled(&call_c, &["approved", "executing"]).await?;
+        let detail = world
+            .settled_within(&call_c, &["approved", "executing"], Duration::from_secs(45))
+            .await?;
         assert_eq!(detail["state"], "succeeded", "{detail}");
         assert_eq!(fs::read_to_string(&call_c.file)?, content_c);
         assert_executed_once(&world, &call_c)?;

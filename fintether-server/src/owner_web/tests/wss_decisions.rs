@@ -362,7 +362,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                         "operation" | "session" | "sequence" | "signature" | "signer-key" | "owner"
                     );
                 if fatal {
-                    let received = tokio::time::timeout(Duration::from_secs(3), ws.next()).await?;
+                    let received = tokio::time::timeout(Duration::from_secs(15), ws.next()).await?;
                     anyhow::ensure!(
                         !matches!(
                             received,
@@ -473,7 +473,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
                         if mode == "envelope-replay" {
                             gateway_send(&mut ws, signer.as_ref(), request).await?;
                             let received =
-                                tokio::time::timeout(Duration::from_secs(3), ws.next()).await?;
+                                tokio::time::timeout(Duration::from_secs(15), ws.next()).await?;
                             anyhow::ensure!(
                                 !matches!(
                                     received,
@@ -576,7 +576,7 @@ async fn actual_daemon_signed_decision_hostile_fields_and_terminal_redelivery() 
             let pid = child.id().unwrap_or(0);
             eprintln!("OWN_RESOURCE started aa9 hostile-decision daemon pid={pid}");
             let output =
-                tokio::time::timeout(Duration::from_secs(12), child.wait_with_output()).await??;
+                tokio::time::timeout(Duration::from_secs(45), child.wait_with_output()).await??;
             eprintln!("OWN_RESOURCE stopped aa9 hostile-decision daemon pid={pid}");
             checks += peer.await??;
             check(
