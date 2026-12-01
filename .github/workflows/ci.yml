@@ -41,14 +41,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
         include:
           - os: ubuntu-latest
             targets: "x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
           - os: macos-latest
             targets: "x86_64-apple-darwin aarch64-apple-darwin"
-          - os: windows-latest
-            targets: "x86_64-pc-windows-msvc"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -65,14 +63,14 @@ jobs:
       - name: test workspace (no e2e binaries)
         shell: bash
         run: |
-          cargo build -p fintether-testkit --bin ftest_sleep --bin ftest_tree
-          ext=""
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            ext=".exe"
-          fi
+          cargo build -p fintether-testkit --bin ftest_sleep --bin ftest_tree --bin finsafe_fake
+          cargo build -p fintetherd --bin fintetherd
+          cargo build -p fintetherd --bin fintetherd --features test-hooks
+          cp -f target/debug/fintetherd target/debug/fintetherd-cancel-fixture
+          cargo build -p fintether-server --bin fintether-gateway
           install_testkit_bin() {
             local out_name="$1" dest_name="$2"
-            local dest="target/debug/${dest_name}${ext}"
+            local dest="target/debug/${dest_name}"
             if [[ -x "$dest" || -f "$dest" ]]; then
               return 0
             fi
@@ -84,12 +82,11 @@ jobs:
             fi
           }
           install_testkit_bin ftest_sleep ftest_sleep
-          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep${ext}" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep" >> "$GITHUB_ENV"
           install_testkit_bin ftest_tree ftest_tree
-          echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree${ext}" >> "$GITHUB_ENV"
-          # After install-finsafe (integration job), set FINSAFE_COMPILE_TEST_BIN and
-          # FINSAFE_COMPILE_TEST_REQUIRED=1 if generated_policies_compile_on_real_finsafe_when_present
-          # should fail closed in CI.
+          echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree" >> "$GITHUB_ENV"
+          install_testkit_bin finsafe_fake finsafe_fake
+          echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
           cargo test --workspace --exclude fintether-integration
       - name: integration e2e (spawns real binaries)
         shell: bash
@@ -104,16 +101,9 @@ jobs:
           cargo build -p fintetherd --bin fintetherd
           cargo build -p fintether-cli --bin fintether-cli
           cargo build -p fintether-testkit --bin ftest_echo --bin ftest_sleep --bin ftest_large --bin tiny_mcp_stdio --bin finsafe_fake
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cargo build -p fintether-testkit --bin ftest_tree
-          fi
-          ext=""
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            ext=".exe"
-          fi
           install_bin() {
             local pkg="$1" out_name="$2" dest_name="$3"
-            local dest="target/debug/${dest_name}${ext}"
+            local dest="target/debug/${dest_name}"
             if [[ -x "$dest" ]]; then
               return 0
             fi
@@ -128,24 +118,17 @@ jobs:
           install_bin fintetherd fintetherd fintetherd
           install_bin fintether-cli fintether_cli fintether-cli
           for b in fintether-gateway fintetherd fintether-cli ftest_echo ftest_sleep ftest_large tiny_mcp_stdio finsafe_fake; do
-            test -f "target/debug/${b}${ext}" || { echo "missing e2e binary: ${b}"; exit 1; }
+            test -f "target/debug/${b}" || { echo "missing e2e binary: ${b}"; exit 1; }
           done
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            test -f "target/debug/ftest_tree${ext}" || { echo "missing e2e binary: ftest_tree"; exit 1; }
-            echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree${ext}" >> "$GITHUB_ENV"
-          fi
-          echo "CARGO_BIN_EXE_fintether-gateway=${{ github.workspace }}/target/debug/fintether-gateway${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_fintetherd=${{ github.workspace }}/target/debug/fintetherd${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_fintether-cli=${{ github.workspace }}/target/debug/fintether-cli${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_ftest_echo=${{ github.workspace }}/target/debug/ftest_echo${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_ftest_large=${{ github.workspace }}/target/debug/ftest_large${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_tiny_mcp_stdio=${{ github.workspace }}/target/debug/tiny_mcp_stdio${ext}" >> "$GITHUB_ENV"
-          echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake${ext}" >> "$GITHUB_ENV"
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            echo "FINSAFE_BIN=${{ github.workspace }}/target/debug/finsafe_fake${ext}" >> "$GITHUB_ENV"
-            cargo test -p fintether-integration -- --test-threads=1
-          elif [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
+          echo "CARGO_BIN_EXE_fintether-gateway=${{ github.workspace }}/target/debug/fintether-gateway" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_fintetherd=${{ github.workspace }}/target/debug/fintetherd" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_fintether-cli=${{ github.workspace }}/target/debug/fintether-cli" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_echo=${{ github.workspace }}/target/debug/ftest_echo" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_ftest_large=${{ github.workspace }}/target/debug/ftest_large" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_tiny_mcp_stdio=${{ github.workspace }}/target/debug/tiny_mcp_stdio" >> "$GITHUB_ENV"
+          echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
             chmod +x scripts/install-finsafe.sh
             FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
             echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"

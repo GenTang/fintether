@@ -1,3 +1,4 @@
+use super::workspace_target::workspace_target_dir;
 use super::*;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -543,9 +544,7 @@ async fn actual_daemon_rejects_validly_signed_wrong_owner_device_or_replayed_wel
     let f = Fixture::new().await;
     let mut checks = 0;
     let result = async {
-        let target = std::env::var_os("CARGO_TARGET_DIR")
-            .map(std::path::PathBuf::from)
-            .ok_or_else(|| anyhow::anyhow!("explicit local target directory required"))?;
+        let target = workspace_target_dir();
         let binary = target.join("debug/fintetherd");
         anyhow::ensure!(binary.is_file(), "build actual daemon first");
         for mode in ["owner", "device", "replay", "forged-owner", "bare-unpair", "bare-revoke", "control-replay", "control-nonce", "control-kid", "control-build", "control-owner", "control-forged", "roster-missing", "roster-key", "roster-tenant", "roster-id", "roster-expired", "roster-future", "roster-revoked", "roster-extra"] {
@@ -965,10 +964,7 @@ fn spawn_actual_daemon(
     )?
     .publish_new(dir.join("pairing.json"))?;
     let before = std::fs::read(dir.join("pairing.json"))?;
-    let binary = std::path::PathBuf::from(
-        std::env::var_os("CARGO_TARGET_DIR").ok_or_else(|| anyhow::anyhow!("target required"))?,
-    )
-    .join("debug/fintetherd");
+    let binary = workspace_target_dir().join("debug/fintetherd");
     anyhow::ensure!(binary.is_file(), "build actual daemon first");
     let child = tokio::process::Command::new(binary)
         .arg("connect")

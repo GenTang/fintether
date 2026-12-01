@@ -19,6 +19,10 @@ cargo build --release --locked -p fintether-server -p fintetherd -p fintether-cl
 
 Install the Xcode command-line tools (`xcode-select --install`) and [rustup](https://rustup.rs/), then run the same `git clone` and `cargo build` commands.
 
+## Windows
+
+Building or running `fintetherd` on Windows is not supported yet. The gateway and CLI are also intended for macOS and Linux today. Hosted CI currently runs on `ubuntu-latest` and `macos-latest` only.
+
 ## Result
 
 The programs are in `target/release/`:

@@ -5,6 +5,7 @@ mod ac2_fuzz;
 mod checkpoint;
 mod lifecycle;
 mod model_driver;
+mod sync;
 mod world;
 
 use crate::pairing_cli::a17_support::StrictFixture;
