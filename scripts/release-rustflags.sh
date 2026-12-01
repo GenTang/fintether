@@ -79,7 +79,7 @@ elif command -v rustup >/dev/null 2>&1; then
   if [[ -n "$rustc_path" ]]; then
     toolchain_dir="$(cd "$(dirname "$rustc_path")/.." && pwd -P 2>/dev/null || true)"
     if [[ -n "$toolchain_dir" && "$toolchain_dir" == *"/toolchains/"* ]]; then
-      RUSTUP_HOME_ABS="$(echo "$toolchain_dir" | sed 's|/toolchains/.*||')"
+      RUSTUP_HOME_ABS="${toolchain_dir%%/toolchains/*}"
     fi
   fi
 fi
