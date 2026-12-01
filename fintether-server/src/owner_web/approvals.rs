@@ -180,6 +180,7 @@ impl OwnerApp {
                     channel,
                     password_confirmed: false,
                 };
+                let permit = self.hook_permit(&facts)?;
                 if channel == ApprovalChannel::Form && password_confirmation {
                     let Some(password) = password.filter(|p| !p.is_empty()) else {
                         return Err(self.refuse_approve(
@@ -211,8 +212,8 @@ impl OwnerApp {
                         }
                     }
                 }
-                self.check_approval_gate(gate, &facts).await?;
-                self.decide_gated_approve(Some(owner_guard), &facts).await?
+                self.gated_approve(gate, &facts, Some(owner_guard), permit)
+                    .await?
             } else {
                 let key = self.signer.signing_key_id().to_owned();
                 let digest = body.args_digest.clone();
@@ -317,8 +318,8 @@ impl OwnerApp {
                     "signed_assertion_refused",
                 ));
             }
-            self.check_approval_gate(gate, &facts).await?;
-            self.decide_gated_approve(None, &facts).await?
+            let permit = self.hook_permit(&facts)?;
+            self.gated_approve(gate, &facts, None, permit).await?
         } else {
             let key = self.signer.signing_key_id().to_owned();
             self.pairing_work(None, move |s, owner, now| {

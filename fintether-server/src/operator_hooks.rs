@@ -140,6 +140,10 @@ pub struct ApprovalGateInput<'a> {
 /// decisions are never gated. When `requires_password_confirmation` is true,
 /// approvals submitted with a signed assertion are refused by the gateway
 /// without calling this check.
+///
+/// Never put request data, passwords or other secrets in a panic message:
+/// the gateway does not log panic payloads, but the process's panic hook may
+/// print them.
 #[async_trait]
 pub trait ApprovalGate: Send + Sync {
     /// When true, the approval form asks for the owner password, and an
@@ -275,6 +279,10 @@ pub trait OwnerRouteContext: Send + Sync {
 /// Owner-only JSON endpoints. Called only after the gateway has checked the
 /// public TLS listener, POST, an exact `application/json` content type, the
 /// Origin header, a signed-in owner session and the CSRF header.
+///
+/// Never put request bodies, passwords or other secrets in a panic message:
+/// the gateway does not log panic payloads, but the process's panic hook may
+/// print them.
 #[async_trait]
 pub trait OwnerRouteHandler: Send + Sync {
     /// `Ok(None)` means 404. `Err` means a generic 500 with no detail.

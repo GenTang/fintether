@@ -108,7 +108,11 @@ pub(super) async fn serve(
         }
     }
 }
-async fn serve_io<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
+/// Whole-connection deadline for one served connection. When it passes, the
+/// in-flight request handling is dropped.
+pub(super) const CONNECTION_DEADLINE: Duration = Duration::from_secs(15);
+
+pub(super) async fn serve_io<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
     stream: T,
     app: Arc<OwnerApp>,
     context: Context,
@@ -199,7 +203,7 @@ async fn serve_io<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
         .serve_connection(TokioIo::new(stream), service)
         .with_upgrades();
     if !matches!(
-        tokio::time::timeout(Duration::from_secs(15), http).await,
+        tokio::time::timeout(CONNECTION_DEADLINE, http).await,
         Ok(Ok(()))
     ) {
         return;

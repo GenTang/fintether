@@ -801,6 +801,111 @@ async fn approval_gate_completes_once_after_client_disconnect() {
     );
 }
 
+/// Denies `r` directly in the store, then holds the store lock on another
+/// thread until the returned closure runs, so a gated decision blocks.
+fn deny_then_hold_store(app: &Arc<OwnerApp>, o: &Owner, r: &ApprovalRecord) -> impl FnOnce() {
+    let key = app.signer.signing_key_id().to_owned();
+    app.pairing_store
+        .lock()
+        .decide_approval(
+            &o.owner,
+            &r.needs.request_id,
+            &r.needs.args_digest,
+            "deny",
+            &key,
+            1_000_001,
+        )
+        .unwrap();
+    let store = app.pairing_store.clone();
+    let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+    let (unlock_tx, unlock_rx) = std::sync::mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        let _store = store.lock();
+        locked_tx.send(()).unwrap();
+        let _ = unlock_rx.recv();
+    });
+    locked_rx.recv().unwrap();
+    move || {
+        drop(unlock_tx);
+        holder.join().unwrap();
+    }
+}
+
+fn gate_allowed(dir: &tempfile::TempDir, r: &ApprovalRecord) -> bool {
+    events_of(dir, "approval_gate", &r.needs.request_id)
+        .iter()
+        .any(|e| e["outcome"] == "ok")
+}
+
+#[tokio::test]
+async fn approval_gate_orphan_written_when_client_drops_after_allow() {
+    let (dir, app, _) = make();
+    let o = signed_in_owner(&app, 171).await;
+    let gate = TestGate::new(false, GateMode::Allow);
+    install(&app, Some(&gate), None);
+    let r = pending(&app, &o);
+    let unlock = deny_then_hold_store(&app, &o, &r);
+    let request = json_decision(&o, &r, "approve");
+    let client = {
+        let app = app.clone();
+        tokio::spawn(async move { app.route(Context::PublicTls, peer(), request).await })
+    };
+    wait_until("gate allow", || gate_allowed(&dir, &r)).await;
+    client.abort();
+    assert!(client.await.unwrap_err().is_cancelled());
+    assert!(events_of(&dir, "approval_gate_orphaned", &r.needs.request_id).is_empty());
+    unlock();
+    wait_until("orphan audit", || {
+        !events_of(&dir, "approval_gate_orphaned", &r.needs.request_id).is_empty()
+    })
+    .await;
+    assert_eq!(gate.calls(), 1);
+    assert_eq!(state(&app, &o, &r), "denied");
+    assert_one_orphan(&dir, &r, "conflict");
+}
+
+fn raw_http(request: Request<String>) -> Vec<u8> {
+    let mut raw = format!("{} {} HTTP/1.1\r\n", request.method(), request.uri());
+    for (name, value) in request.headers() {
+        raw.push_str(&format!("{name}: {}\r\n", value.to_str().unwrap()));
+    }
+    raw.push_str(&format!("content-length: {}\r\n\r\n", request.body().len()));
+    raw.push_str(request.body());
+    raw.into_bytes()
+}
+
+#[tokio::test]
+async fn approval_gate_orphan_written_when_connection_deadline_passes() {
+    use super::super::transport::{serve_io, CONNECTION_DEADLINE};
+    use tokio::io::AsyncWriteExt;
+    let (dir, app, _) = make();
+    let o = signed_in_owner(&app, 172).await;
+    let gate = TestGate::new(false, GateMode::Allow);
+    install(&app, Some(&gate), None);
+    let r = pending(&app, &o);
+    let unlock = deny_then_hold_store(&app, &o, &r);
+    let (mut client, server) = tokio::io::duplex(64 * 1024);
+    client
+        .write_all(&raw_http(json_decision(&o, &r, "approve")))
+        .await
+        .unwrap();
+    let started = std::time::Instant::now();
+    serve_io(server, app.clone(), Context::PublicTls, peer()).await;
+    let elapsed = started.elapsed();
+    assert!(elapsed >= CONNECTION_DEADLINE, "{elapsed:?}");
+    assert!(gate_allowed(&dir, &r));
+    assert!(events_of(&dir, "approval_gate_orphaned", &r.needs.request_id).is_empty());
+    unlock();
+    wait_until("orphan audit", || {
+        !events_of(&dir, "approval_gate_orphaned", &r.needs.request_id).is_empty()
+    })
+    .await;
+    assert_eq!(gate.calls(), 1);
+    assert_eq!(state(&app, &o, &r), "denied");
+    assert_one_orphan(&dir, &r, "conflict");
+    drop(client);
+}
+
 #[tokio::test]
 async fn approval_gate_not_called_for_deny() {
     let (_dir, app, _) = make();
@@ -1803,4 +1908,48 @@ async fn hook_task_limit_refuses_without_calling_hooks() {
         200
     );
     assert_eq!((gate.calls(), routes.calls()), (1, 1));
+}
+
+#[tokio::test]
+async fn hook_task_limit_refuses_before_password_check() {
+    let (dir, app, _) = make();
+    let o = signed_in_owner(&app, 173).await;
+    let gate = TestGate::new(true, GateMode::Allow);
+    install(&app, Some(&gate), None);
+    let held = app
+        .hook_jobs
+        .clone()
+        .acquire_many_owned(HOOK_TASK_LIMIT as u32)
+        .await
+        .unwrap();
+    let r = pending(&app, &o);
+    let response = call_from(
+        &app,
+        "192.0.2.30:5000",
+        form_decision(&o, &r, "approve", &[("password", "wrong password value")]),
+    )
+    .await;
+    assert_generic(&response, 503);
+    assert_eq!(
+        app.state
+            .lock()
+            .limits
+            .source_failures("192.0.2.30".parse().unwrap()),
+        0
+    );
+    assert_eq!(gate.calls(), 0);
+    assert_eq!(state(&app, &o, &r), "pending");
+    assert_eq!(
+        events_of(&dir, "approval_gate", &r.needs.request_id)[0]["reason"],
+        "hook_busy"
+    );
+    drop(held);
+    let response = call_from(
+        &app,
+        "192.0.2.30:5000",
+        form_decision(&o, &r, "approve", &[("password", PASSWORD)]),
+    )
+    .await;
+    assert_eq!(response.status(), 200, "{}", response.body());
+    assert_eq!(gate.calls(), 1);
 }

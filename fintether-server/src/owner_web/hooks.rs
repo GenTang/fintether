@@ -2,15 +2,16 @@
 //! Every hook call runs in a spawned task holding one of `HOOK_TASK_LIMIT`
 //! permits, so a client disconnect never cancels it half-way. Hook error
 //! values and panic payloads are never logged or returned; only fixed codes.
-use super::pairing::{pairing_error, OwnerGuard};
+use super::pairing::{pairing_error, OwnerGuard, PairingWorker};
 use super::*;
 use crate::operator_hooks::{
     ApprovalChannel, ApprovalGate, ApprovalGateInput, OwnerRouteAudit, OwnerRouteContext,
     OwnerRouteMount, OwnerRouteRequest, OWNER_ROUTE_REPLY_LIMIT,
 };
 use crate::pairing_store::{ApprovalRecord, PairingError};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
+use tokio::sync::OwnedSemaphorePermit;
 
 /// Facts about one gated approve, owned so they can move into the hook task.
 #[derive(Clone)]
@@ -23,13 +24,6 @@ pub(super) struct GateFacts {
     pub(super) password_confirmed: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum GateOutcome {
-    Allowed,
-    Refused,
-    Failed,
-}
-
 fn channel_name(channel: ApprovalChannel) -> &'static str {
     match channel {
         ApprovalChannel::Form => "form",
@@ -38,141 +32,126 @@ fn channel_name(channel: ApprovalChannel) -> &'static str {
     }
 }
 
-impl OwnerApp {
-    pub(super) fn hook_timeout(&self) -> Duration {
-        Duration::from_millis(self.hook_timeout_ms.load(Ordering::SeqCst))
-    }
+/// Who owns an allowed approve: the waiting request, or nobody because the
+/// request timed out or was dropped first.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Handoff {
+    Waiting,
+    Claimed,
+    Abandoned(&'static str),
+}
 
-    #[cfg(test)]
-    pub(super) fn set_hook_timeout_for_test(&self, timeout: Duration) {
-        self.hook_timeout_ms
-            .store(timeout.as_millis() as u64, Ordering::SeqCst);
+/// Marks the handoff abandoned if the request is dropped while the gate is
+/// still running.
+struct AbandonOnDrop(Arc<parking_lot::Mutex<Handoff>>);
+impl Drop for AbandonOnDrop {
+    fn drop(&mut self) {
+        let mut state = self.0.lock();
+        if *state == Handoff::Waiting {
+            *state = Handoff::Abandoned("disconnected");
+        }
     }
+}
 
-    /// Writes `approval_gate`/`denied` and returns `status`; the decision is
-    /// refused whether or not the audit write succeeds.
-    pub(super) fn refuse_approve(
-        &self,
-        facts: &GateFacts,
-        status: StatusCode,
-        reason: &'static str,
-    ) -> StatusCode {
-        let _ = self.owner_audit.approval_gate(
-            &facts.owner,
-            &facts.request_id,
-            &facts.args_digest,
-            channel_name(facts.channel),
-            "denied",
-            Some(reason),
-        );
-        status
-    }
+enum Gated {
+    Refused,
+    Failed,
+    AuditFailed,
+    Decided(Result<Box<ApprovalRecord>, StatusCode>),
+}
 
-    /// Runs `check_approve` under `HOOK_TIMEOUT`. Only `Ok` within the timeout
-    /// lets the caller continue; a later `Ok` is audited as orphaned.
-    pub(super) async fn check_approval_gate(
-        &self,
-        gate: Arc<dyn ApprovalGate>,
-        facts: &GateFacts,
-    ) -> Result<(), StatusCode> {
-        let Ok(permit) = self.hook_jobs.clone().try_acquire_owned() else {
-            return Err(self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "hook_busy"));
-        };
-        let (tx, mut rx) = tokio::sync::oneshot::channel();
-        let timed_out = Arc::new(AtomicBool::new(false));
-        let late = timed_out.clone();
-        let audit = self.owner_audit.clone();
-        let task_facts = facts.clone();
-        tokio::spawn(async move {
-            let _permit = permit;
-            let call_facts = task_facts.clone();
-            let call = tokio::spawn(async move {
-                let f = &call_facts;
-                let input = ApprovalGateInput {
-                    owner: &f.owner,
-                    session_ref: f.session_ref.as_deref(),
-                    request_id: &f.request_id,
-                    args_digest: &f.args_digest,
-                    channel: f.channel,
-                    password_confirmed: f.password_confirmed,
-                };
-                gate.check_approve(&input).await.is_ok()
-            })
-            .await;
-            let outcome = match call {
-                Ok(true) => GateOutcome::Allowed,
-                Ok(false) => GateOutcome::Refused,
-                Err(_) => GateOutcome::Failed,
+/// Everything the hook task needs, owned so it outlives the request.
+struct GateTask {
+    facts: GateFacts,
+    guard: Option<OwnerGuard>,
+    key: String,
+    pairing: PairingWorker,
+    audit: Arc<owner_audit::OwnerAudit>,
+    handoff: Arc<parking_lot::Mutex<Handoff>>,
+}
+
+impl GateTask {
+    async fn run(self, gate: Arc<dyn ApprovalGate>, tx: tokio::sync::oneshot::Sender<Gated>) {
+        let call_facts = self.facts.clone();
+        let call = tokio::spawn(async move {
+            let f = &call_facts;
+            let input = ApprovalGateInput {
+                owner: &f.owner,
+                session_ref: f.session_ref.as_deref(),
+                request_id: &f.request_id,
+                args_digest: &f.args_digest,
+                channel: f.channel,
+                password_confirmed: f.password_confirmed,
             };
-            // The request side is gone (timeout or disconnect): never decide.
-            if let Err(GateOutcome::Allowed) = tx.send(outcome) {
-                let reason = if late.load(Ordering::SeqCst) {
-                    "timeout"
-                } else {
-                    "disconnected"
-                };
-                let _ = audit.approval_gate_orphaned(
-                    &task_facts.owner,
-                    &task_facts.request_id,
-                    &task_facts.args_digest,
-                    reason,
-                );
+            gate.check_approve(&input).await.is_ok()
+        })
+        .await;
+        match call {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = tx.send(Gated::Refused);
+                return;
             }
-        });
-        let outcome = match tokio::time::timeout(self.hook_timeout(), &mut rx).await {
-            Ok(Ok(outcome)) => outcome,
-            Ok(Err(_)) => GateOutcome::Failed,
             Err(_) => {
-                timed_out.store(true, Ordering::SeqCst);
-                rx.close();
-                if let Ok(GateOutcome::Allowed) = rx.try_recv() {
-                    let _ = self.owner_audit.approval_gate_orphaned(
-                        &facts.owner,
-                        &facts.request_id,
-                        &facts.args_digest,
-                        "timeout",
-                    );
-                }
-                return Err(self.refuse_approve(
-                    facts,
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "gate_timeout",
-                ));
-            }
-        };
-        match outcome {
-            GateOutcome::Allowed => self
-                .owner_audit
-                .approval_gate(
-                    &facts.owner,
-                    &facts.request_id,
-                    &facts.args_digest,
-                    channel_name(facts.channel),
-                    "ok",
-                    None,
-                )
-                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE),
-            GateOutcome::Refused => {
-                Err(self.refuse_approve(facts, StatusCode::FORBIDDEN, "gate_refused"))
-            }
-            GateOutcome::Failed => {
-                Err(self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "gate_failed"))
+                let _ = tx.send(Gated::Failed);
+                return;
             }
         }
+        let abandoned = {
+            let mut state = self.handoff.lock();
+            if let Handoff::Abandoned(reason) = *state {
+                Some(reason)
+            } else {
+                *state = Handoff::Claimed;
+                None
+            }
+        };
+        if let Some(reason) = abandoned {
+            self.orphan(reason);
+            return;
+        }
+        let f = &self.facts;
+        if self
+            .audit
+            .approval_gate(
+                &f.owner,
+                &f.request_id,
+                &f.args_digest,
+                channel_name(f.channel),
+                "ok",
+                None,
+            )
+            .is_err()
+        {
+            self.orphan("store_error");
+            let _ = tx.send(Gated::AuditFailed);
+            return;
+        }
+        let result = self.decide().await.map(Box::new);
+        let _ = tx.send(Gated::Decided(result));
+    }
+
+    fn orphan(&self, reason: &str) {
+        let f = &self.facts;
+        let _ = self
+            .audit
+            .approval_gate_orphaned(&f.owner, &f.request_id, &f.args_digest, reason);
     }
 
     /// `decide_approval` after the gate allowed it. Any failure records no
     /// decision and writes one `approval_gate_orphaned` with a fixed reason.
-    pub(super) async fn decide_gated_approve(
-        &self,
-        guard: Option<OwnerGuard>,
-        facts: &GateFacts,
-    ) -> Result<ApprovalRecord, StatusCode> {
-        let key = self.signer.signing_key_id().to_owned();
-        let request = facts.request_id.clone();
-        let digest = facts.args_digest.clone();
+    async fn decide(&self) -> Result<ApprovalRecord, StatusCode> {
+        let key = self.key.clone();
+        let request = self.facts.request_id.clone();
+        let digest = self.facts.args_digest.clone();
+        let guard = self.guard.as_ref().map(|g| OwnerGuard {
+            id: g.id.clone(),
+            csrf: g.csrf.clone(),
+            fresh: g.fresh,
+        });
         let result = self
-            .pairing_work(guard, move |s, owner, now| {
+            .pairing
+            .run(guard, move |s, owner, now| {
                 Ok(
                     match s.decide_approval(&owner, &request, &digest, "approve", &key, now) {
                         Ok(record) => Ok(record),
@@ -206,13 +185,112 @@ impl OwnerApp {
             }
             Err(status) => (status, "store_error"),
         };
-        let _ = self.owner_audit.approval_gate_orphaned(
+        self.orphan(reason);
+        Err(status)
+    }
+}
+
+impl OwnerApp {
+    pub(super) fn hook_timeout(&self) -> Duration {
+        Duration::from_millis(self.hook_timeout_ms.load(Ordering::SeqCst))
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_hook_timeout_for_test(&self, timeout: Duration) {
+        self.hook_timeout_ms
+            .store(timeout.as_millis() as u64, Ordering::SeqCst);
+    }
+
+    /// Writes `approval_gate`/`denied` and returns `status`; the decision is
+    /// refused whether or not the audit write succeeds.
+    pub(super) fn refuse_approve(
+        &self,
+        facts: &GateFacts,
+        status: StatusCode,
+        reason: &'static str,
+    ) -> StatusCode {
+        let _ = self.owner_audit.approval_gate(
             &facts.owner,
             &facts.request_id,
             &facts.args_digest,
-            reason,
+            channel_name(facts.channel),
+            "denied",
+            Some(reason),
         );
-        Err(status)
+        status
+    }
+
+    /// Reserves one hook task slot. Taken before any password check so a busy
+    /// gateway refuses without spending a sign-in attempt.
+    pub(super) fn hook_permit(
+        &self,
+        facts: &GateFacts,
+    ) -> Result<OwnedSemaphorePermit, StatusCode> {
+        self.hook_jobs
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "hook_busy"))
+    }
+
+    /// Runs `check_approve` under `HOOK_TIMEOUT` and, only if it allows while
+    /// the request is still waiting, records the approve. The decision and
+    /// any `approval_gate_orphaned` record are written by the hook task, so
+    /// they complete even if the request is dropped. A gate result that
+    /// arrives after the request ended never reaches `decide_approval`.
+    pub(super) async fn gated_approve(
+        &self,
+        gate: Arc<dyn ApprovalGate>,
+        facts: &GateFacts,
+        guard: Option<OwnerGuard>,
+        permit: OwnedSemaphorePermit,
+    ) -> Result<ApprovalRecord, StatusCode> {
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let handoff = Arc::new(parking_lot::Mutex::new(Handoff::Waiting));
+        let _abandon_on_drop = AbandonOnDrop(handoff.clone());
+        let task = GateTask {
+            facts: facts.clone(),
+            guard,
+            key: self.signer.signing_key_id().to_owned(),
+            pairing: self.pairing_worker(),
+            audit: self.owner_audit.clone(),
+            handoff: handoff.clone(),
+        };
+        tokio::spawn(async move {
+            let _permit = permit;
+            task.run(gate, tx).await;
+        });
+        let gated = match tokio::time::timeout(self.hook_timeout(), &mut rx).await {
+            Ok(gated) => gated,
+            Err(_) => {
+                let abandoned = {
+                    let mut state = handoff.lock();
+                    let waiting = *state == Handoff::Waiting;
+                    if waiting {
+                        *state = Handoff::Abandoned("timeout");
+                    }
+                    waiting
+                };
+                if abandoned {
+                    return Err(self.refuse_approve(
+                        facts,
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "gate_timeout",
+                    ));
+                }
+                // The gate allowed in time and the decision is under way.
+                rx.await
+            }
+        };
+        match gated {
+            Ok(Gated::Decided(result)) => result.map(|record| *record),
+            Ok(Gated::Refused) => {
+                Err(self.refuse_approve(facts, StatusCode::FORBIDDEN, "gate_refused"))
+            }
+            Ok(Gated::AuditFailed) => Err(StatusCode::SERVICE_UNAVAILABLE),
+            Ok(Gated::Failed) | Err(_) => {
+                Err(self.refuse_approve(facts, StatusCode::SERVICE_UNAVAILABLE, "gate_failed"))
+            }
+        }
     }
 
     /// Mounted owner route. The shared pre-filter in `route_inner` has already
