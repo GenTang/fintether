@@ -36,7 +36,7 @@ Installers verify the archive against the single matching line in `SHA256SUMS` f
 
 For a **production Standard gateway**, prefer the musl **gateway tarballs** or `install-gateway.sh` (not the Docker image). Hosted assets include gateway Docker images (legacy/test harness), Linux x64 `fintetherd`, and macOS arm64 `fintetherd` — see [releasing.md](releasing.md).
 
-**Agent-guided setup (recommended):** gateway on a Linux server, device on your Mac or Linux PC — [agent-setup.md](agent-setup.md) and the two skills under `skills/`. No Rust required.
+**Agent-guided setup (recommended):** gateway on a Linux server, device on your Mac or Linux PC — [agent-setup.md](agent-setup.md) and the two skills under `skills/` (from `main` until a release tag includes them; pin **`v0.1.0`** for binaries and install scripts). No Rust required.
 
 ## Try it on one computer first
 

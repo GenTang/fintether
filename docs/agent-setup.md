@@ -14,12 +14,17 @@ Run **one skill per machine**. Paste the skill into the agent that is working **
 ## What to hand your agent
 
 1. Read this page once yourself.
-2. Pin a **release tag** (not `main`). Until a tag includes these files, use the paths in your checkout of that tag:
-   - Gateway Linux: `https://raw.githubusercontent.com/finogeeks/fintether/v0.1.0/skills/fintether-gateway-setup/SKILL.md`
-   - Device Mac or Linux: `https://raw.githubusercontent.com/finogeeks/fintether/v0.1.0/skills/fintetherd-setup/SKILL.md`
-3. Set `FINTETHER_VERSION=0.1.0` (or your chosen tag) in the conversation so the agent fetches installers and `SHA256SUMS` from the same tag on [GitHub Releases](https://github.com/finogeeks/fintether/releases).
+2. **Binaries and installers (pin tag `v0.1.0` today):** set `FINTETHER_VERSION=0.1.0` so the agent downloads release archives, `SHA256SUMS`, and tagged `install.sh` / `install-gateway.sh` from [GitHub Releases](https://github.com/finogeeks/fintether/releases). Those files exist on the `v0.1.0` tag. Do **not** use `main` for installer URLs unless you accept drift.
+3. **Skills and verify scripts (not on `v0.1.0`):** the published `v0.1.0` tag does **not** include `skills/` or `scripts/fintether-*-verify.sh`. Until a **new** release tag ships those paths, pass skills from **`main`** after this tree lands there (or use a local checkout). `main` moves — re-read the skill if you upgrade the repo.
 
-You do **not** need Rust, `cargo`, `rustup`, or Xcode Command Line Tools for this path. Installers download signed release checksums and musl binaries only.
+   | Paste into the agent on… | Skill URL on `main` (after merge) |
+   |---|---|
+   | Gateway Linux host | `https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md` |
+   | Device Mac or Linux | `https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md` |
+
+   Fetch verify scripts from the same ref as the skill (today: `main`), e.g. `scripts/fintether-gateway-verify.sh` and `scripts/fintether-device-verify.sh`. When a future tag (for example `v0.2.0`) includes these files, pin **that tag** for skills and verify scripts the same way you pin binaries.
+
+You do **not** need Rust, `cargo`, `rustup`, or Xcode Command Line Tools for this path. Installers fetch **unsigned** release archives and verify each download against the matching line in `SHA256SUMS` (integrity check against the release manifest — not a separate cryptographic signature file).
 
 ## Order of work
 

@@ -39,7 +39,7 @@ How a request travels: the agent calls your gateway's MCP address → the gatewa
 
 | I want to… | Go to |
 |---|---|
-| **Pass setup to my agent** (no Rust; gateway + device on two machines) | [Agent setup overview](docs/agent-setup.md) — skills: [gateway](skills/fintether-gateway-setup/SKILL.md) · [device](skills/fintetherd-setup/SKILL.md) (pin tag `v0.1.0`, not `main`) |
+| **Pass setup to my agent** (no Rust; gateway + device on two machines) | [Agent setup overview](docs/agent-setup.md) — skills on [gateway](skills/fintether-gateway-setup/SKILL.md) · [device](skills/fintetherd-setup/SKILL.md) (`main` until a release tag includes them; pin **`v0.1.0`** for binaries/installers) |
 | Understand the words (owner origin, TLS certificate, pairing, PKCE…) | [Concepts and glossary](docs/concepts.md) |
 | See the whole journey before I start | [Getting started](docs/getting-started.md) |
 | Optional same-machine trial (Linux x64 binaries only) | [Getting started → Try it locally](docs/getting-started.md#try-it-on-one-computer-first) |

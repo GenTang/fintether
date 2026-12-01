@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 | 我想… | 去這裡 |
 |---|---|
-| **把安裝交給智慧代理**（無需 Rust；閘道器與裝置兩台機器） | [智慧代理安裝概述](docs/agent-setup.md)（英文）· 技能：[閘道器](skills/fintether-gateway-setup/SKILL.md) · [裝置](skills/fintetherd-setup/SKILL.md)（請固定 tag `v0.1.0`，勿用 `main`） |
+| **把安裝交給智慧代理**（無需 Rust；閘道器與裝置兩台機器） | [智慧代理安裝概述](docs/agent-setup.md)（英文）· 技能：[閘道器](skills/fintether-gateway-setup/SKILL.md) · [裝置](skills/fintetherd-setup/SKILL.md)（技能暫用 `main`，二進制/安裝腳本固定 `v0.1.0`） |
 | 先弄懂這些詞（owner origin、TLS 證書、配對、PKCE…） | [概念與術語](docs/concepts.zh-Hans.md) |
 | 開始前先看完整流程 | [快速開始](docs/getting-started.zh-Hans.md) |
 | 可選單機試用（僅 Linux x64 二進制） | [快速開始 → 先在一臺電腦上試用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |

@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 | 我想… | 去这里 |
 |---|---|
-| **把安装交给智能体**（无需 Rust；网关与设备两台机器） | [智能体安装概述](docs/agent-setup.md)（英文）· 技能：[网关](skills/fintether-gateway-setup/SKILL.md) · [设备](skills/fintetherd-setup/SKILL.md)（请固定 tag `v0.1.0`，勿用 `main`） |
+| **把安装交给智能体**（无需 Rust；网关与设备两台机器） | [智能体安装概述](docs/agent-setup.md)（英文）· 技能：[网关](skills/fintether-gateway-setup/SKILL.md) · [设备](skills/fintetherd-setup/SKILL.md)（技能暂用 `main`，二进制/安装脚本固定 `v0.1.0`） |
 | 先弄懂这些词（owner origin、TLS 证书、配对、PKCE…） | [概念与术语](docs/concepts.zh-Hans.md) |
 | 开始前先看完整流程 | [快速开始](docs/getting-started.zh-Hans.md) |
 | 可选单机试用（仅 Linux x64 二进制） | [快速开始 → 先在一台电脑上试用](docs/getting-started.zh-Hans.md#先在一台电脑上试用) |

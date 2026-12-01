@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/10c760e0-1e1f-45a6-811d-98bb4be90afa
 | 智能体 | Cursor、Codex 或 `curl` | 同左 |
 | 程序 | `fintether-gateway`、`fintetherd`，以及本仓库的一份副本（用其中两个辅助脚本） | 同左 |
 
-**获取程序：**请从 [Releases 页面](https://github.com/finogeeks/fintether/releases) 下载 **v0.1.0**（或更新 tag）压缩包，并用 `SHA256SUMS` 校验；或使用根目录的 `install.sh` / `install-gateway.sh`（固定同一 tag）。**交给智能体安装**（两台机器、无需 Rust）：[agent-setup.md](agent-setup.md) 与 `skills/` 下英文技能。从源码构建仅供开发者：[build-from-source.zh-Hans.md](build-from-source.zh-Hans.md)。
+**获取程序：**请从 [Releases 页面](https://github.com/finogeeks/fintether/releases) 下载 **v0.1.0**（或更新 tag）压缩包，并用 `SHA256SUMS` 校验；或使用根目录的 `install.sh` / `install-gateway.sh`（固定同一 tag）。**交给智能体安装**（两台机器、无需 Rust）：[agent-setup.md](agent-setup.md) 与 `skills/` 下英文技能（技能暂从 `main` 获取，安装包与 `install.sh` 固定 **v0.1.0**）。从源码构建仅供开发者：[build-from-source.zh-Hans.md](build-from-source.zh-Hans.md)。
 
 ## 先在一台电脑上试用
 
