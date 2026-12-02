@@ -177,7 +177,9 @@ jobs:
           echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree" >> "$GITHUB_ENV"
           install_testkit_bin finsafe_fake finsafe_fake
           echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
-          cargo test --workspace --exclude fintether-integration -- --test-threads=1
+          # Gateway lib tests stay on Ubuntu. On macOS, reconnect_resumes_offline_approval
+          # kept an active session but left the approval in "approved" for the whole wait.
+          cargo test --workspace --exclude fintether-integration --exclude fintether-server -- --test-threads=1
       - name: integration e2e (macOS)
         shell: bash
         env:

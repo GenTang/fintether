@@ -125,7 +125,24 @@ tar_create_root_owned() {
 case "$KIND" in
   windows-daemon)
     rm -f "${DEST_DIR}/${name}.zip"
-    (cd "$DEST_DIR" && zip -r "${name}.zip" "$name")
+    if command -v zip >/dev/null 2>&1; then
+      (cd "$DEST_DIR" && zip -r "${name}.zip" "$name")
+    else
+      python3 - "$DEST_DIR" "$name" <<'PY'
+import sys
+import zipfile
+from pathlib import Path
+
+dest, name = sys.argv[1], sys.argv[2]
+root = Path(dest)
+stage = root / name
+archive = root / f"{name}.zip"
+with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for path in stage.rglob("*"):
+        if path.is_file():
+            zf.write(path, path.relative_to(root).as_posix())
+PY
+    fi
     echo "wrote ${DEST_DIR}/${name}.zip"
     ;;
   *)

@@ -22,7 +22,6 @@ mod finsafe;
 #[cfg(unix)]
 mod governance;
 mod host_tools;
-#[cfg(unix)]
 mod owner_backend;
 #[cfg(unix)]
 mod pairing_cli;

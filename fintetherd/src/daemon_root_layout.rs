@@ -97,6 +97,7 @@ pub fn walk_rejects_symlink_prefix(_path: &Path) -> Result<(), ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     #[test]
@@ -150,6 +151,7 @@ mod tests {
         assert!(err.to_string().contains("policy directory"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn symlinked_read_root_resolves_for_overlap() {
         let base = tempfile::tempdir().unwrap();
@@ -169,6 +171,7 @@ mod tests {
         assert!(err.to_string().contains("data directory"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn walk_rejects_symlink_in_policy_path() {
         let base = tempfile::tempdir().unwrap();
