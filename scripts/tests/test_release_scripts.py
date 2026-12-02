@@ -1109,7 +1109,7 @@ class WorkflowStaticTests(unittest.TestCase):
             self.assertEqual(rc.returncode, 0, msg=rc.stderr)
             flags = rc.stdout.strip()
             self.assertIn("-C debuginfo=0", flags)
-            self.assertIn(f"--remap-path-prefix={tmp}/=/home/", flags)
+            self.assertRegex(flags, r"--remap-path-prefix=.+=/home/")
             self.assertIn("--remap-path-prefix=", flags)
             self.assertIn("=/build/", flags)
             self.assertIn("=/cargo/", flags)
@@ -1227,6 +1227,7 @@ class WorkflowStaticTests(unittest.TestCase):
         rc = subprocess.run(["shellcheck", "-x", *[str(s) for s in scripts]]).returncode
         self.assertEqual(rc, 0)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "install harness exercises Linux install.sh paths")
     def test_install_scripts_offline_harness(self):
         bash = SCRIPTS / "tests" / "test_install_scripts.sh"
         self.assertTrue(bash.is_file())

@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Release unit tests (offline)
+      - name: Release unit tests (offline, full)
         run: python3 scripts/tests/test_release_scripts.py -v
       - name: Build release CLI with path remapping
         run: |
@@ -57,8 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Release unit tests (offline)
-        run: python3 scripts/tests/test_release_scripts.py -v
+      - name: Release unit tests (offline, portable)
+        run: python3 scripts/tests/test_release_scripts.py -v --skip install_scripts_offline_harness
       - name: Build and package fintetherd
         run: |
           # shellcheck source=scripts/release-rustflags.sh
@@ -77,9 +77,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Release unit tests (offline)
+      - name: Release unit tests (offline, portable)
         shell: bash
-        run: python3 scripts/tests/test_release_scripts.py -v
+        run: python3 scripts/tests/test_release_scripts.py -v --skip install_scripts_offline_harness
       - name: Build and package fintetherd
         shell: bash
         run: |

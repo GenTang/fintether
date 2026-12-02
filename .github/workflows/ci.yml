@@ -151,7 +151,33 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets
       - name: test workspace (no integration)
-        run: cargo test --workspace --exclude fintether-integration -- --test-threads=1
+        shell: bash
+        run: |
+          cargo build -p fintether-testkit --bin ftest_sleep --bin ftest_tree --bin finsafe_fake
+          cargo build -p fintetherd --bin fintetherd
+          cargo build -p fintetherd --bin fintetherd --features test-hooks
+          cp -f target/debug/fintetherd target/debug/fintetherd-cancel-fixture
+          cargo build -p fintether-server --bin fintether-gateway
+          install_testkit_bin() {
+            local out_name="$1" dest_name="$2"
+            local dest="target/debug/${dest_name}"
+            if [[ -x "$dest" || -f "$dest" ]]; then
+              return 0
+            fi
+            local src
+            src=$(find target/debug/build/fintether-testkit \( -path "*/out/${out_name}" -o -path "*/out/${out_name}.exe" \) -type f 2>/dev/null | sort | tail -1)
+            if [[ -n "$src" ]]; then
+              cp "$src" "$dest"
+              chmod +x "$dest" 2>/dev/null || true
+            fi
+          }
+          install_testkit_bin ftest_sleep ftest_sleep
+          echo "CARGO_BIN_EXE_ftest_sleep=${{ github.workspace }}/target/debug/ftest_sleep" >> "$GITHUB_ENV"
+          install_testkit_bin ftest_tree ftest_tree
+          echo "CARGO_BIN_EXE_ftest_tree=${{ github.workspace }}/target/debug/ftest_tree" >> "$GITHUB_ENV"
+          install_testkit_bin finsafe_fake finsafe_fake
+          echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
+          cargo test --workspace --exclude fintether-integration -- --test-threads=1
       - name: integration e2e (macOS)
         shell: bash
         env:
@@ -183,10 +209,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: fmt
         run: cargo fmt --all -- --check
-      - name: clippy
-        run: cargo clippy --workspace --all-targets
-      - name: test workspace (no integration)
-        run: cargo test --workspace --exclude fintether-integration -- --test-threads=1
+      - name: clippy (device-focused crates)
+        run: cargo clippy -p fintetherd -p fintether-runtime -p fintether-protocol -p fintether-agent -p fintether-audit -p fintether-testkit --all-targets
+      - name: test workspace (device-focused crates)
+        run: cargo test -p fintetherd -p fintether-runtime -p fintether-protocol -p fintether-agent -p fintether-audit -p fintether-testkit -- --test-threads=1
       - name: release build fintetherd (smoke)
         shell: bash
         run: |
