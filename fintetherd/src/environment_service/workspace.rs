@@ -914,13 +914,15 @@ impl Service {
         }
         .await;
         if let Err(e) = outcome {
-            done.state = if *cancel.borrow() {
+            let msg = format!("{e:#}");
+            let authorization_revoked = msg.contains("execution_authorization_ended");
+            done.state = if *cancel.borrow() || authorization_revoked {
                 "cancelled"
             } else {
                 "launch_failed"
             }
             .into();
-            done.diagnostic = Some(format!("{e:#}").chars().take(1000).collect());
+            done.diagnostic = Some(msg.chars().take(1000).collect());
         }
         let service = self.clone();
         let workspace = record.request.workspace_id.clone();
@@ -1784,6 +1786,35 @@ mod consent_expiry_tests {
         let done = wait(&s, &w, job["execution_id"].as_str().unwrap()).await;
         assert_eq!(done["state"], "artifact_failed");
         assert_eq!(done["artifact_count"], 0);
+    }
+
+    #[tokio::test]
+    async fn mid_run_policy_expiry_reports_cancelled_not_launch_failed() {
+        let (_temp, s, path) = setup();
+        let w = create(&s);
+        let environment = authorize(&path, &s, &w);
+        let f = upload(&s, &w, b"printf 'started\\n';sleep 30\n");
+        let rev = invoke(
+            &s,
+            Op::Publish {
+                workspace_id: w.clone(),
+                base_revision: None,
+                files: vec![f],
+            },
+        );
+        let job = invoke(
+            &s,
+            Op::Run {
+                request: run(&w, rev["revision"].as_str().unwrap(), &environment),
+            },
+        );
+        let mut p = policy(&path).unwrap().0;
+        p.workspace_execution.as_mut().unwrap().authorizations[0].expires_at = now_ms() - 1;
+        fs::write(&path, serde_json::to_vec(&p).unwrap()).unwrap();
+        assert_eq!(
+            wait(&s, &w, job["execution_id"].as_str().unwrap()).await["state"],
+            "cancelled"
+        );
     }
 }
 
