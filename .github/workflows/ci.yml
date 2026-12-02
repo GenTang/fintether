@@ -34,8 +34,73 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: detect changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      packaging: ${{ steps.filter.outputs.packaging }}
+      heavy_e2e: ${{ steps.filter.outputs.heavy_e2e }}
+      protocol: ${{ steps.filter.outputs.protocol }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            rust:
+              - '**/*.rs'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'fintether-*/**'
+              - 'Dockerfile'
+              - 'Dockerfile.*'
+              - 'docker-compose*.yml'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/runtime-environments.yml'
+            packaging:
+              - 'scripts/**'
+              - 'packaging/**'
+              - 'install.sh'
+              - 'install-windows.ps1'
+              - 'install-fintetherd.cmd'
+            heavy_e2e:
+              - 'fintetherd/**'
+              - 'fintether-server/**'
+              - 'fintether-integration/**'
+              - 'fintether-cli/**'
+              - 'fintether-agent/**'
+              - 'fintether-runtime/**'
+              - 'fintether-protocol/**'
+              - 'scripts/docker-compose-e2e.sh'
+              - 'scripts/check-compose-default.sh'
+              - 'scripts/remote-control-finclaw-e2e.sh'
+              - 'scripts/install-finsafe.sh'
+              - 'scripts/install-finclaw.sh'
+              - 'docker-compose*.yml'
+            protocol:
+              - 'fintether-protocol/**'
+
+  packaging-only-smoke:
+    name: packaging scripts (PR smoke)
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request'
+      && needs.changes.outputs.packaging == 'true'
+      && needs.changes.outputs.rust != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release script unit tests (offline)
+        run: python3 scripts/tests/test_release_scripts.py -v
+
   fmt-clippy-test:
     name: fmt, clippy, test (ubuntu)
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -138,6 +203,10 @@ jobs:
 
   fmt-clippy-test-macos:
     name: fmt, clippy, test (macOS)
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.rust == 'true'
     runs-on: macos-latest
     timeout-minutes: 55
     steps:
@@ -232,6 +301,10 @@ jobs:
 
   fmt-clippy-test-windows:
     name: fmt, clippy, test (Windows)
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.rust == 'true'
     runs-on: windows-latest
     timeout-minutes: 55
     steps:
@@ -263,6 +336,10 @@ jobs:
           cargo build --release --locked -p fintetherd --bin fintetherd
 
   export-schemas:
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.protocol == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -272,6 +349,10 @@ jobs:
 
   docker-compose-e2e:
     name: docker-compose e2e
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.heavy_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -283,6 +364,10 @@ jobs:
 
   remote-control-finclaw-e2e:
     name: remote-control FinClaw + FinSafe e2e
+    needs: changes
+    if: >-
+      github.event_name == 'push'
+      || needs.changes.outputs.heavy_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
