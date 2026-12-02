@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Release unit tests (offline, portable)
-        run: python3 scripts/tests/test_release_scripts.py -v --skip install_scripts_offline_harness
+        run: python3 scripts/tests/test_release_scripts.py -v
       - name: Build and package fintetherd
         run: |
           # shellcheck source=scripts/release-rustflags.sh
@@ -72,14 +72,13 @@ jobs:
 
   packaging-check-windows:
     name: package + hygiene check (Windows)
+    # Offline release-script tests shell out to bash. On windows-latest, `bash`
+    # from Python is the WSL stub (no distro), so the suite stays on Linux.
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Release unit tests (offline, portable)
-        shell: bash
-        run: python3 scripts/tests/test_release_scripts.py -v --skip install_scripts_offline_harness
       - name: Build and package fintetherd
         shell: bash
         run: |
