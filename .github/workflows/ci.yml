@@ -193,6 +193,35 @@ jobs:
           cargo build -p fintether-server --bin fintether-gateway
           cargo build -p fintetherd --bin fintetherd
           cargo build -p fintether-cli --bin fintether-cli
+          cargo build -p fintether-testkit --bin ftest_echo --bin ftest_sleep --bin ftest_large --bin tiny_mcp_stdio --bin finsafe_fake
+          install_bin() {
+            local pkg="$1" out_name="$2" dest_name="$3"
+            local dest="target/debug/${dest_name}"
+            if [[ -x "$dest" || -f "$dest" ]]; then
+              return 0
+            fi
+            local src
+            src=$(find "target/debug/build/${pkg}" \( -path "*/out/${out_name}" -o -path "*/out/${out_name}.exe" \) -type f 2>/dev/null | sort | tail -1)
+            if [[ -n "$src" ]]; then
+              cp "$src" "$dest"
+              chmod +x "$dest" 2>/dev/null || true
+            fi
+          }
+          install_bin fintether-server fintether_gateway fintether-gateway
+          install_bin fintetherd fintetherd fintetherd
+          install_bin fintether-cli fintether_cli fintether-cli
+          for b in fintether-gateway fintetherd fintether-cli ftest_echo ftest_sleep ftest_large tiny_mcp_stdio finsafe_fake; do
+            test -f "target/debug/${b}" || { echo "missing e2e binary: ${b}"; exit 1; }
+          done
+          root="${{ github.workspace }}/target/debug"
+          export CARGO_BIN_EXE_fintether-gateway="$root/fintether-gateway"
+          export CARGO_BIN_EXE_fintetherd="$root/fintetherd"
+          export CARGO_BIN_EXE_fintether-cli="$root/fintether-cli"
+          export CARGO_BIN_EXE_ftest_echo="$root/ftest_echo"
+          export CARGO_BIN_EXE_ftest_sleep="$root/ftest_sleep"
+          export CARGO_BIN_EXE_ftest_large="$root/ftest_large"
+          export CARGO_BIN_EXE_tiny_mcp_stdio="$root/tiny_mcp_stdio"
+          export CARGO_BIN_EXE_finsafe_fake="$root/finsafe_fake"
           cargo test -p fintether-integration -- --test-threads=1
       - name: cross-check x86_64-apple-darwin
         run: |
@@ -214,7 +243,16 @@ jobs:
       - name: clippy (device-focused crates)
         run: cargo clippy -p fintetherd -p fintether-runtime -p fintether-protocol -p fintether-agent -p fintether-audit -p fintether-testkit --all-targets
       - name: test workspace (device-focused crates)
-        run: cargo test -p fintetherd -p fintether-runtime -p fintether-protocol -p fintether-agent -p fintether-audit -p fintether-testkit -- --test-threads=1
+        shell: bash
+        run: |
+          cargo build -p fintether-testkit --bin ftest_sleep --bin ftest_tree
+          test -f target/debug/ftest_sleep.exe
+          test -f target/debug/ftest_tree.exe
+          # Export in this step. GITHUB_ENV is only visible to later steps, and a Git Bash
+          # /d/a/... path is not a file for the Windows Rust std library.
+          export CARGO_BIN_EXE_ftest_sleep="${{ github.workspace }}/target/debug/ftest_sleep.exe"
+          export CARGO_BIN_EXE_ftest_tree="${{ github.workspace }}/target/debug/ftest_tree.exe"
+          cargo test -p fintetherd -p fintether-runtime -p fintether-protocol -p fintether-agent -p fintether-audit -p fintether-testkit -- --test-threads=1
       - name: release build fintetherd (smoke)
         shell: bash
         run: |
