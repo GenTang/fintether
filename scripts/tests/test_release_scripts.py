@@ -119,6 +119,8 @@ def write_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> No
     write_linux_hosted_fixture(d, version=version, sha=sha)
     (d / f"fintetherd-v{version}-macos-arm64.tar.gz").write_bytes(b"mac-daemon")
     (d / f"fintetherd-v{version}-windows-x64.zip").write_bytes(b"win-daemon")
+    (d / "install-windows.ps1").write_text("# fixture\n", encoding="utf-8")
+    (d / "install-fintetherd.cmd").write_text("@echo fixture\n", encoding="utf-8")
     meta = json.loads((d / "release-metadata.json").read_text(encoding="utf-8"))
     meta["macos_device_archive"] = f"fintetherd-v{version}-macos-arm64.tar.gz"
     meta["windows_device_archive"] = f"fintetherd-v{version}-windows-x64.zip"

@@ -45,6 +45,8 @@ def expected_hosted_asset_names(version: str) -> list[str]:
         f"fintetherd-v{ver}-linux-x64.tar.gz",
         f"fintetherd-v{ver}-macos-arm64.tar.gz",
         f"fintetherd-v{ver}-windows-x64.zip",
+        "install-windows.ps1",
+        "install-fintetherd.cmd",
         "release-metadata.json",
         "SHA256SUMS",
     ]
@@ -57,6 +59,8 @@ def expected_complete_asset_names(version: str) -> list[str]:
 
 def is_release_payload_file(name: str) -> bool:
     if name == "SHA256SUMS" or name == "release-metadata.json":
+        return True
+    if name in ("install-windows.ps1", "install-fintetherd.cmd"):
         return True
     return any(name.endswith(s) for s in RELEASE_ARCHIVE_SUFFIXES)
 
@@ -123,22 +127,26 @@ def hosted_payload_asset_names(version: str) -> list[str]:
     return [n for n in expected_hosted_asset_names(version) if n != "SHA256SUMS"]
 
 
+def _deferred_device_and_windows_bootstrap_names(version: str) -> tuple[str, ...]:
+    """Assets added after Linux/docker jobs (macOS attach, Windows zip, or collect)."""
+    ver = normalize_version(version)
+    return (
+        f"fintetherd-v{ver}-macos-arm64.tar.gz",
+        f"fintetherd-v{ver}-windows-x64.zip",
+        "install-windows.ps1",
+        "install-fintetherd.cmd",
+    )
+
+
 def expected_pre_attach_hosted_asset_names(version: str) -> list[str]:
     """Draft assets required before macOS attach (Linux/docker hosted only)."""
-    ver = normalize_version(version)
-    return [
-        n
-        for n in expected_hosted_asset_names(ver)
-        if "macos" not in n and "windows" not in n
-    ]
+    skip = set(_deferred_device_and_windows_bootstrap_names(version))
+    return [n for n in expected_hosted_asset_names(version) if n not in skip]
 
 
 def hosted_payload_asset_names_pre_attach(version: str) -> list[str]:
-    return [
-        n
-        for n in hosted_payload_asset_names(version)
-        if "macos" not in n and "windows" not in n
-    ]
+    skip = set(_deferred_device_and_windows_bootstrap_names(version))
+    return [n for n in hosted_payload_asset_names(version) if n not in skip]
 
 
 def parse_sha256sums_entries(text: str) -> list[tuple[str, str, str]]:
@@ -434,7 +442,8 @@ def draft_release_body(version: str, sha: str) -> str:
         f"Draft release v{ver} from commit `{sha}` (hybrid preparation).\n\n"
         "**Hosted (this draft):** gateway Docker images (`docker save`, linux/amd64 and linux/arm64), "
         "standalone gateway + CLI tarballs (musl, linux x64 and arm64), `fintetherd` for Linux x64, "
-        "macOS arm64, and Windows x64, `release-metadata.json`, and `SHA256SUMS`.\n\n"
+        "macOS arm64, and Windows x64 (plus `install-windows.ps1` / `install-fintetherd.cmd` bootstrap), "
+        "`release-metadata.json`, and `SHA256SUMS`.\n\n"
         "**Optional:** replace the macOS archive locally with "
         f"`scripts/attach-macos-draft-release.py --upload` (same SHA).\n\n"
         "Binaries are **unsigned**; macOS builds are **not notarized**. "

@@ -330,7 +330,7 @@ Environment:
   FINTETHER_INSECURE_SKIP_CHECKSUM  Set to 1 to skip SHA256 verification (not recommended).
   FINTETHER_MOCK_UNAME_S / _M       Override uname for tests only.
 
-Platforms: macOS arm64 and Linux x86_64 only. Windows is not supported yet.
+Platforms: macOS arm64 and Linux x86_64 (this script). Windows x64: install-windows.ps1 or install-fintetherd.cmd.
 Local archive path: checksum is not verified (verify against SHA256SUMS yourself).
 EOF
 }
@@ -418,7 +418,7 @@ main() {
       esac
       ;;
     MINGW*|MSYS*|CYGWIN*|Windows*)
-      fintether_die "Windows device installs are on hold and not supported by this installer."
+      fintether_die "use install-windows.ps1 or install-fintetherd.cmd (see docs/fintetherd.md). install.sh is Unix-only."
       ;;
     *)
       fintether_die "unsupported OS: ${os}"
