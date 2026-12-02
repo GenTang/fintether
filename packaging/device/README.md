@@ -10,9 +10,9 @@ curl -fsSL https://raw.githubusercontent.com/finogeeks/fintether/main/install.sh
 |----|---------|---------|--------|
 | macOS **Apple silicon (arm64)** | [macos/install.sh](macos/install.sh) (local archive wrapper), root [install.sh](../../install.sh) | `fintetherd-v<ver>-macos-arm64.tar.gz` | Supported |
 | Linux **x86_64** | root [install.sh](../../install.sh) | `fintetherd-v<ver>-linux-x64.tar.gz` | Supported |
-| Windows **x64 (AMD64)** | [windows/install.ps1](windows/install.ps1), [windows/uninstall.ps1](windows/uninstall.ps1) | `fintetherd-v<ver>-windows-x64.zip` | **Held** — review scripts only; root `install.sh` does not support Windows yet |
+| Windows **x64 (AMD64)** | `install.ps1` / `uninstall.ps1` **inside** the zip; release also ships `install-windows.ps1` and `install-fintetherd.cmd` (FinSafe-style bootstrap) | `fintetherd-v<ver>-windows-x64.zip` | Supported |
 
-Not supported as device installs: macOS Intel (x86_64), Windows ARM64, **Linux arm64** (the installer exits with a clear message). Windows is on hold.
+Not supported as device installs: macOS Intel (x86_64), Windows ARM64, **Linux arm64** (the Unix installer exits with a clear message). Guided `pair` / `connect` on Windows is not supported yet.
 
 ## Behaviour
 
@@ -34,8 +34,14 @@ bash "$HOME/Library/Application Support/FinTether/uninstall-macos.sh"
 ```
 
 ```powershell
-# Windows x64 (held: not published for curl|sh; review only)
-pwsh -NoProfile -File packaging\device\windows\install.ps1 -ArchivePath C:\path\fintetherd-v<ver>-windows-x64.zip
+# Windows x64 — download installer (recommended; like curl|sh on Unix):
+pwsh -NoProfile -File https://raw.githubusercontent.com/finogeeks/fintether/v0.1.1/install-windows.ps1
+# Or double-click install-fintetherd.cmd from the release page.
+
+# After you have the zip: unzip, then:
+pwsh -NoProfile -File install.ps1
+# Or from the zip file:
+pwsh -NoProfile -File install.ps1 -ArchivePath C:\path\fintetherd-v<ver>-windows-x64.zip
 pwsh -NoProfile -File "$env:LOCALAPPDATA\FinTether\uninstall-windows.ps1"
 ```
 

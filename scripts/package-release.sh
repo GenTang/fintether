@@ -56,7 +56,8 @@ case "$KIND" in
   windows-daemon)
     name="fintetherd-v${VERSION}-windows-x64"
     title="FinTether device daemon for Windows (x64)"
-    contents="- \`fintetherd.exe\` — the device daemon"
+    contents="- \`fintetherd.exe\` — the device daemon
+- \`install.ps1\` / \`uninstall.ps1\` — user-local install and uninstall helpers"
     ;;
   *)
     echo "unknown kind: ${KIND} (expected linux-server, linux-gateway-x64, linux-gateway-arm64, linux-daemon, macos-daemon, or windows-daemon)" >&2
@@ -84,6 +85,17 @@ done
 
 find "$stage" -name '._*' -delete
 
+if [[ "$KIND" == "windows-daemon" ]]; then
+  for script in install.ps1 uninstall.ps1; do
+    src="${ROOT}/packaging/device/windows/${script}"
+    if [[ ! -f "$src" ]]; then
+      echo "missing Windows installer script: ${src}" >&2
+      exit 1
+    fi
+    cp "$src" "$stage/"
+  done
+fi
+
 if [[ -f "$ROOT/LICENSE" ]]; then
   cp "$ROOT/LICENSE" "$stage/"
 fi
@@ -107,6 +119,21 @@ Build, configure, and operate from source documentation:
 - https://github.com/finogeeks/fintether/blob/main/docs/getting-started.md (build, tests, legacy token mode)
 - https://github.com/finogeeks/fintether/blob/main/docs/production-deployment.md
 README
+
+if [[ "$KIND" == "windows-daemon" ]]; then
+  cat >> "${stage}/README.md" <<'WINREADME'
+
+## Install (user-local)
+
+1. Unzip this folder.
+2. Open PowerShell and run: `pwsh -NoProfile -File install.ps1`
+3. Add `%LOCALAPPDATA%\FinTether\bin` to your PATH if you want `fintetherd` on the command line.
+
+Alternatively: `pwsh -NoProfile -File install.ps1 -ArchivePath path\to\this.zip` (install.ps1 must sit next to uninstall.ps1).
+
+Guided `fintetherd pair` / `connect` are not supported on Windows yet; this package prepares the binary for future support and testing.
+WINREADME
+fi
 
 find "$stage" -name '._*' -delete
 

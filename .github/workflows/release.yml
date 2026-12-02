@@ -326,6 +326,8 @@ jobs:
           test -f "release-assets/fintetherd-v${ver}-linux-x64.tar.gz"
           test -f "release-assets/fintetherd-v${ver}-macos-arm64.tar.gz"
           test -f "release-assets/fintetherd-v${ver}-windows-x64.zip"
+          test -f release-assets/install-windows.ps1
+          test -f release-assets/install-fintetherd.cmd
           test -f release-assets/release-metadata.json
           test -f release-assets/SHA256SUMS
           ls -l release-assets

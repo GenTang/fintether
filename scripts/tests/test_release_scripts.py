@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 import urllib.parse
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
@@ -118,6 +119,8 @@ def write_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> No
     write_linux_hosted_fixture(d, version=version, sha=sha)
     (d / f"fintetherd-v{version}-macos-arm64.tar.gz").write_bytes(b"mac-daemon")
     (d / f"fintetherd-v{version}-windows-x64.zip").write_bytes(b"win-daemon")
+    (d / "install-windows.ps1").write_text("# fixture\n", encoding="utf-8")
+    (d / "install-fintetherd.cmd").write_text("@echo fixture\n", encoding="utf-8")
     meta = json.loads((d / "release-metadata.json").read_text(encoding="utf-8"))
     meta["macos_device_archive"] = f"fintetherd-v{version}-macos-arm64.tar.gz"
     meta["windows_device_archive"] = f"fintetherd-v{version}-windows-x64.zip"
@@ -1146,6 +1149,34 @@ class WorkflowStaticTests(unittest.TestCase):
                 env={**os.environ, "HOME": "/home/positivedoesnotappear", "USER": "noop"},
             )
             self.assertEqual(rc.returncode, 0, msg=rc.stdout + rc.stderr)
+
+    def test_windows_release_includes_install_ps1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_exe = root / "fintetherd.exe"
+            fake_exe.write_bytes(b"MZ\x90fake")
+            subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPTS / "package-release.sh"),
+                    VER,
+                    "windows-daemon",
+                    str(root),
+                    str(fake_exe),
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            archive = root / f"fintetherd-v{VER}-windows-x64.zip"
+            self.assertTrue(archive.is_file())
+            with zipfile.ZipFile(archive) as zf:
+                names = zf.namelist()
+            base = f"fintetherd-v{VER}-windows-x64/"
+            self.assertIn(f"{base}install.ps1", names)
+            self.assertIn(f"{base}uninstall.ps1", names)
+            self.assertIn(f"{base}fintetherd.exe", names)
 
     def test_check_release_artifact_rejects_home_path_in_binary(self):
         with tempfile.TemporaryDirectory() as tmp:

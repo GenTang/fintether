@@ -27,6 +27,16 @@ while [[ $# -gt 0 ]]; do
   fi
 done
 
+for bootstrap in install-windows.ps1 install-fintetherd.cmd; do
+  src="${ROOT}/${bootstrap}"
+  if [[ -f "$src" ]]; then
+    cp "$src" "$OUT_DIR/"
+  else
+    echo "missing Windows bootstrap: ${src}" >&2
+    exit 1
+  fi
+done
+
 IMG_AMD64="fintether-gateway-v${VERSION}-linux-amd64.docker.tar"
 IMG_ARM64="fintether-gateway-v${VERSION}-linux-arm64.docker.tar"
 GW_X64="fintether-gateway-v${VERSION}-linux-x64.tar.gz"

@@ -4,7 +4,7 @@
 
 `fintetherd` runs on the computer whose files and tools you want an agent to use. It connects **out** to your gateway, so you do not open any ports on the device. It only exposes the folders and commands you choose.
 
-**Supported devices:** macOS on Apple silicon, and Linux (x86_64). Windows is in progress and not available yet. Intel Macs are not supported.
+**Supported devices:** macOS on Apple silicon and Linux (x86_64) via `install.sh`. Windows x64 uses `install-windows.ps1` or `install-fintetherd.cmd` (release download + checksum), or the zip’s bundled `install.ps1` after unzip. Guided `pair` / `connect` are still Unix-only. Intel Macs are not supported.
 
 ## 1. Install
 
@@ -39,6 +39,7 @@ The installer prints a `PATH` export if needed; it does **not** edit your shell 
 2. Verify the archive hash matches its line in `SHA256SUMS` (do not run `sha256sum -c` on the whole file if you only downloaded one archive).
 3. **macOS:** `bash packaging/device/macos/install.sh ~/Downloads/fintetherd-v<version>-macos-arm64.tar.gz` (wraps the root `install.sh`).
 4. **Linux:** extract and copy `fintetherd` to `~/.local/bin`, or use the installer with a local path: `sh install.sh /path/to/archive.tar.gz`.
+5. **Windows (x64):** run `install-fintetherd.cmd` from [Releases](https://github.com/finogeeks/fintether/releases) or `pwsh -NoProfile -File install-windows.ps1` (pins via `FINTETHER_VERSION` or `-Version`). Alternatively download `fintetherd-v<version>-windows-x64.zip`, unzip, then run `pwsh -NoProfile -File install.ps1` (installs to `%LOCALAPPDATA%\FinTether\bin`).
 
 Binaries are **unsigned**. Download from the [Releases page](https://github.com/finogeeks/fintether/releases) or use the [device agent skill](../skills/fintetherd-setup/SKILL.md). [Build from source](build-from-source.md) is for developers only.
 
