@@ -2,6 +2,8 @@
 
 # Agent setup (human overview)
 
+This is the companion to the README section **[Set up with your agent](../README.md#set-up-with-your-agent-fastest-path)**. Give your setup agent the **repo URL** plus the **raw skill URL** for the machine it is on; it should not compile Rust or read every operator guide.
+
 FinTether is usually **two computers**:
 
 | Machine | Role | Typical OS | Agent skill |

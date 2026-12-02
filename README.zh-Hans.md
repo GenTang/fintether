@@ -6,6 +6,40 @@
 
 智能体可以运行在云端，也可以运行在一台电脑上。文件和工具在你掌控的另一台电脑上。哪些工具可用、什么需要你审批、记录什么，都由你决定。
 
+## 用智能体安装（最快路径）
+
+你**不必**先读完长篇运维文档。FinTether 提供 **agent 技能（skills）**，让 Cursor、Codex、Claude Code 或你在每台机器上的安装智能体去拉取发行版二进制、跑校验脚本，并在只有人能完成的步骤暂停（所有者密码、TLS、终端里配对、`sudo`）。
+
+**常见布局：**一台 **Linux 网关** 和一台 **Mac 或 Linux 设备** — 每台机器 **只跑一个技能**，先网关、后设备。完整规则：[智能体安装概述](docs/agent-setup.md)（英文）。
+
+| 机器 | 让智能体读取的技能 |
+|---|---|
+| 网关（Linux x64 / arm64） | [`skills/fintether-gateway-setup/SKILL.md`](skills/fintether-gateway-setup/SKILL.md) · [`main` 上的 raw 链接](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md) |
+| 设备（macOS arm64 / Linux x64） | [`skills/fintetherd-setup/SKILL.md`](skills/fintetherd-setup/SKILL.md) · [`main` 上的 raw 链接](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md) |
+
+**二进制请固定 `v0.1.0`**（`FINTETHER_VERSION=0.1.0` 与带 tag 的 `install.sh` / `install-gateway.sh`）。在发行 tag 包含 `skills/` 目录之前，技能文件可从 [`main`](https://github.com/finogeeks/fintether) 获取 — 见 [agent-setup.md](docs/agent-setup.md#what-to-hand-your-agent)。此路径**不需要 Rust**。
+
+**示例 — 粘贴到网关服务器上的智能体**（SSH 或云主机）：
+
+```text
+在本机安装 FinTether 网关。
+仓库：https://github.com/finogeeks/fintether
+按此技能执行：https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md
+使用 FINTETHER_VERSION=0.1.0 发行版与 SHA256SUMS。TLS、DNS、所有者密码和 sudo 由我决定时再执行。
+```
+
+**示例 — 粘贴到 Mac 或 Linux 设备上的智能体：**
+
+```text
+在本机安装 fintetherd。
+仓库：https://github.com/finogeeks/fintether
+按此技能执行：https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md
+使用 FINTETHER_VERSION=0.1.0。需要时我会在终端运行 fintetherd pair。
+我的网关 owner origin 是：https://YOUR-GW-HOST:8788
+```
+
+网关与设备就绪后，让你的**工作**智能体连接网关 MCP 地址 — [接入智能体](docs/connect-an-agent.zh-Hans.md)。
+
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Works with FinShield](https://img.shields.io/badge/works%20with-FinShield-0a7)](https://finaios.ai/zh-hans/products/finshield/)
 
@@ -77,8 +111,8 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 ## 开始使用
 
-- **运维（推荐）：**发行版 `install.sh` / `install-gateway.sh` 与[智能体安装概述](docs/agent-setup.md) — 无需 Rust。
-- **跟着文档走：**[快速开始](docs/getting-started.zh-Hans.md)。
+- **用智能体自动化（推荐）：**[用智能体安装](#用智能体安装最快路径) · [智能体安装概述](docs/agent-setup.md) · 上文网关与设备技能 — 无需 Rust，不必通读文档。
+- **跟着文档走（人工）：**[快速开始](docs/getting-started.zh-Hans.md)。
 - **贡献者 / 嵌入方：**[开发者指南](docs/developer-guide.md) · [从源码构建](docs/build-from-source.zh-Hans.md)。
 
 ### 安装

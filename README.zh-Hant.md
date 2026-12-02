@@ -6,6 +6,40 @@
 
 AI 代理可以執行在雲端，也可以執行在一臺電腦上。檔案和工具在你掌控的另一臺電腦上。哪些工具可用、什麼需要你審批、記錄什麼，都由你決定。
 
+## 用 AI 代理安裝（最快路徑）
+
+你**不必**先讀完長篇運維文件。FinTether 提供 **agent 技能（skills）**，讓 Cursor、Codex、Claude Code 或你在每台機器上的安裝 AI 代理去拉取發行版二進位、跑校驗腳本，並在只有人能完成的步驟暫停（所有者密碼、TLS、終端機配對、`sudo`）。
+
+**常見佈局：**一台 **Linux 閘道器** 和一台 **Mac 或 Linux 裝置** — 每台機器 **只跑一個技能**，先閘道器、後裝置。完整規則：[智慧代理安裝概述](docs/agent-setup.md)（英文）。
+
+| 機器 | 讓 AI 代理讀取的技能 |
+|---|---|
+| 閘道器（Linux x64 / arm64） | [`skills/fintether-gateway-setup/SKILL.md`](skills/fintether-gateway-setup/SKILL.md) · [`main` 上的 raw 連結](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md) |
+| 裝置（macOS arm64 / Linux x64） | [`skills/fintetherd-setup/SKILL.md`](skills/fintetherd-setup/SKILL.md) · [`main` 上的 raw 連結](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md) |
+
+**二進位請固定 `v0.1.0`**（`FINTETHER_VERSION=0.1.0` 與帶 tag 的 `install.sh` / `install-gateway.sh`）。在發行 tag 包含 `skills/` 目錄之前，技能檔可從 [`main`](https://github.com/finogeeks/fintether) 取得 — 見 [agent-setup.md](docs/agent-setup.md#what-to-hand-your-agent)。此路徑**不需要 Rust**。
+
+**示例 — 貼到閘道器伺服器上的 AI 代理**（SSH 或雲主機）：
+
+```text
+在本機安裝 FinTether 閘道器。
+倉庫：https://github.com/finogeeks/fintether
+依此技能執行：https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md
+使用 FINTETHER_VERSION=0.1.0 發行版與 SHA256SUMS。TLS、DNS、所有者密碼和 sudo 由我決定時再執行。
+```
+
+**示例 — 貼到 Mac 或 Linux 裝置上的 AI 代理：**
+
+```text
+在本機安裝 fintetherd。
+倉庫：https://github.com/finogeeks/fintether
+依此技能執行：https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md
+使用 FINTETHER_VERSION=0.1.0。需要時我會在終端機執行 fintetherd pair。
+我的閘道器 owner origin 是：https://YOUR-GW-HOST:8788
+```
+
+閘道器與裝置就緒後，讓你的**工作** AI 代理連線閘道器 MCP 位址 — [接入 AI 代理](docs/connect-an-agent.zh-Hans.md)。
+
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Works with FinShield](https://img.shields.io/badge/works%20with-FinShield-0a7)](https://finaios.ai/zh-hant/products/finshield/)
 
@@ -77,8 +111,8 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 ## 開始使用
 
-- **運維（推薦）：**發行版 `install.sh` / `install-gateway.sh` 與[智慧代理安裝概述](docs/agent-setup.md) — 無需 Rust。
-- **跟著文件走：**[快速開始](docs/getting-started.zh-Hans.md)。
+- **用 AI 代理自動化（推薦）：**[用 AI 代理安裝](#用-ai-代理安裝最快路徑) · [智慧代理安裝概述](docs/agent-setup.md) · 上文閘道器與裝置技能 — 無需 Rust，不必通讀文件。
+- **跟著文件走（人工）：**[快速開始](docs/getting-started.zh-Hans.md)。
 - **貢獻者 / 嵌入方：**[開發者指南](docs/developer-guide.md) · [從原始碼構建](docs/build-from-source.zh-Hans.md)。
 
 ### 安裝

@@ -6,6 +6,40 @@
 
 The agent can run in the cloud or on one computer. The files and tools live on another computer you control. You decide which tools it may use, what needs your approval, and what is recorded.
 
+## Set up with your agent (fastest path)
+
+You **do not** need to read the long operator guides first. FinTether ships **agent skills** so Cursor, Codex, Claude Code, or another setup agent on each machine can install release binaries, run verification scripts, and pause for the few steps only a human can do (owner password, TLS, pairing in a terminal, `sudo`).
+
+**Typical layout:** a **Linux gateway host** and a **Mac or Linux device host** — run **one skill per machine**, gateway first, then device. Full rules: [Agent setup overview](docs/agent-setup.md).
+
+| Machine | Point your agent at this skill |
+|---|---|
+| Gateway (Linux x64 / arm64) | [`skills/fintether-gateway-setup/SKILL.md`](skills/fintether-gateway-setup/SKILL.md) · [raw URL on `main`](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md) |
+| Device (macOS arm64 / Linux x64) | [`skills/fintetherd-setup/SKILL.md`](skills/fintetherd-setup/SKILL.md) · [raw URL on `main`](https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md) |
+
+**Pin release binaries to `v0.1.0`** (`FINTETHER_VERSION=0.1.0` and tagged `install.sh` / `install-gateway.sh`). Skills may track [`main`](https://github.com/finogeeks/fintether) until a release tag includes the `skills/` tree — see [agent-setup.md](docs/agent-setup.md#what-to-hand-your-agent). **No Rust** required for this path.
+
+**Example — paste into the agent on your gateway server** (SSH or cloud VM):
+
+```text
+Set up FinTether gateway on this machine.
+Repo: https://github.com/finogeeks/fintether
+Follow: https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintether-gateway-setup/SKILL.md
+Use FINTETHER_VERSION=0.1.0 release binaries and SHA256SUMS. Pause for my TLS, DNS, owner password, and any sudo.
+```
+
+**Example — paste into the agent on your Mac or Linux device:**
+
+```text
+Set up fintetherd on this machine.
+Repo: https://github.com/finogeeks/fintether
+Follow: https://raw.githubusercontent.com/finogeeks/fintether/main/skills/fintetherd-setup/SKILL.md
+Use FINTETHER_VERSION=0.1.0. I will run fintetherd pair in the terminal when you ask.
+My gateway owner origin is: https://YOUR-GW-HOST:8788
+```
+
+After gateway and device are up, connect your **work** agent to the gateway MCP URL — [connect an agent](docs/connect-an-agent.md).
+
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Works with FinShield](https://img.shields.io/badge/works%20with-FinShield-0a7)](https://finaios.ai/en/products/finshield/)
 
@@ -77,8 +111,8 @@ Device **pairing** and the ongoing **outbound WebSocket** are separate from **ag
 
 ## Get started
 
-- **Operator (recommended):** release `install.sh` / `install-gateway.sh` and [agent setup overview](docs/agent-setup.md) — no Rust.
-- **Guided walkthrough:** [getting started](docs/getting-started.md).
+- **Automate with an agent (recommended):** [Set up with your agent](#set-up-with-your-agent-fastest-path) · [agent setup overview](docs/agent-setup.md) · gateway + device skills above — no Rust, no manual doc tour.
+- **Guided walkthrough (human):** [getting started](docs/getting-started.md).
 - **Contributor / embedder:** [developer guide](docs/developer-guide.md) · [build from source](docs/build-from-source.md).
 
 ### Setup
