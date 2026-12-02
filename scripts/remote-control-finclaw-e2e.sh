@@ -24,7 +24,8 @@ cargo build -p fintether-cli --bin fintether-cli -q >&2
 
 ADMIN_TOKEN="${FINTETHER_ADMIN_TOKEN:-$(openssl rand -hex 24)}"
 export FINTETHER_ADMIN_TOKEN="$ADMIN_TOKEN"
-MCP_JSON='{"demo":"demo-mcp-token-for-remote-control-stack"}'
+MCP_BEARER='demo-mcp-token-for-remote-control-stack'
+MCP_JSON="$(python3 -c 'import json,sys; print(json.dumps({sys.argv[1]: "demo-user"}))' "$MCP_BEARER")"
 export FINTETHER_MCP_TOKENS_JSON="$MCP_JSON"
 
 GW_PID=""
@@ -123,91 +124,98 @@ servers:
   - id: fintether-remote
     url: http://127.0.0.1:$MCP/mcp
     headers:
-      Authorization: Bearer demo
+      Authorization: Bearer ${MCP_BEARER}
 EOF
 ( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
 
-call_tool() {
-  local tool="$1" intent="$2" args="$3"
-  curl -sf -H "$AUTH" -H 'Content-Type: application/json' \
-    -d "{\"user_id\":\"demo-user\",\"device_id\":\"$DEVICE_ID\",\"tool\":\"$tool\",\"intent\":\"$intent\",\"arguments\":$args}" \
-    "$HTTP_BASE/v1/tools/call"
-}
+# shellcheck source=scripts/mcp-legacy-jsonrpc.sh
+source "$ROOT/scripts/mcp-legacy-jsonrpc.sh"
+export MCP_HTTP_BASE="http://127.0.0.1:$MCP"
+export MCP_BEARER
 
-jq_ok() {
-  local label="$1" json="$2"
-  echo "$json" | jq -e '.result.ok == true' >/dev/null || {
-    log "$label failed: $json"
+mcp_device_ok() {
+  local label="$1" payload="$2"
+  echo "$payload" | jq . 2>/dev/null || echo "$payload"
+  echo "$payload" | jq -e '.ok == true and .result.ok == true' >/dev/null || {
+    log "$label failed (MCP call_device_tool): $payload"
     exit 1
   }
 }
 
-log "== list devices =="
-curl -sf -H "$AUTH" "$HTTP_BASE/v1/devices/online?user_id=demo-user" | jq .
+log "== MCP initialize + tools/list =="
+mcp_initialize_session
+TOOLS="$(mcp_post tools/list '{}')"
+echo "$TOOLS" | jq .
+for want in list_devices call_device_tool delegate_task get_task cancel_task; do
+  echo "$TOOLS" | jq -e --arg n "$want" '.result.tools[]? | select(.name==$n)' >/dev/null || {
+    log "MCP tools/list missing $want"
+    exit 1
+  }
+done
 
-log "== surface_info (in-process / builtin execution_backend) =="
-SI=$(call_tool surface_info read '{}')
-echo "$SI" | jq .
-jq_ok surface_info "$SI"
+log "== MCP list_devices =="
+LD="$(mcp_call_tool_json list_devices '{}')"
+echo "$LD" | jq .
+echo "$LD" | jq -e --arg id "$DEVICE_ID" '.devices[]? | select(.device_id==$id and .callable==true)' >/dev/null || {
+  log "MCP list_devices: enrolled device not callable"
+  exit 1
+}
 
-log "== fs_list + fs_read (FinSafe-wrapped) =="
-LIST=$(call_tool fs_list read '{"path":"."}')
-echo "$LIST" | jq .
-jq_ok fs_list "$LIST"
-READ=$(call_tool fs_read read '{"path":"sample.txt"}')
-echo "$READ" | jq .
-jq_ok fs_read "$READ"
+log "== MCP surface_info =="
+SI="$(mcp_call_device_tool surface_info read '{}' "$DEVICE_ID")"
+mcp_device_ok surface_info "$SI"
+
+log "== MCP fs_list + fs_read (FinSafe-wrapped) =="
+LIST="$(mcp_call_device_tool fs_list read '{"path":"."}' "$DEVICE_ID")"
+mcp_device_ok fs_list "$LIST"
+READ="$(mcp_call_device_tool fs_read read '{"path":"sample.txt"}' "$DEVICE_ID")"
+mcp_device_ok fs_read "$READ"
 FS_BODY="$(echo "$READ" | jq -r '.result.result.content // empty')"
 if [[ "$FS_BODY" != *"sample remote-control"* ]]; then
-  log "fs_read must return file bytes, not wrapper JSON; content=${FS_BODY:0:240}"
+  log "MCP fs_read must return file bytes, not wrapper JSON; content=${FS_BODY:0:240}"
   exit 1
 fi
 
 # macOS: FinSafe 0.11.12 may still allow /etc/passwd reads under narrow read_only_paths (see docs/finsafe-backend.md).
 # Keep this assertion fail-closed — do not treat success as confinement.
-log "== declared tool probe_host (expect FinSafe deny + audit) =="
-set +e
-PROBE=$(call_tool probe_host read '{}')
-PROBE_EC=$?
-set -e
-echo "$PROBE" | jq . || echo "$PROBE"
-if [[ $PROBE_EC -eq 0 ]] && echo "$PROBE" | jq -e '.result.ok == true' >/dev/null 2>&1; then
-  log "probe_host unexpectedly succeeded"
+log "== MCP probe_host (expect FinSafe deny + audit) =="
+PROBE="$(mcp_call_device_tool probe_host read '{}' "$DEVICE_ID" || true)"
+echo "$PROBE" | jq . 2>/dev/null || echo "$PROBE"
+if echo "$PROBE" | jq -e '.ok == true and .result.ok == true' >/dev/null 2>&1; then
+  log "MCP probe_host unexpectedly succeeded"
   exit 1
 fi
 
 if [[ "$(uname -s)" == Linux && -n "${GITHUB_ACTIONS:-}" ]]; then
-  log "== declared local-bot (short-lived on GHA; self-confine cgroup unavailable) =="
-  BOT=$(call_tool local-bot read '{"goal":"ci-e2e"}')
-  echo "$BOT" | jq .
-  jq_ok local-bot "$BOT"
+  log "== MCP local-bot (short-lived on GHA; self-confine cgroup unavailable) =="
+  BOT="$(mcp_call_device_tool local-bot read '{"goal":"ci-e2e"}' "$DEVICE_ID")"
+  mcp_device_ok local-bot "$BOT"
 else
-  log "== long_running local-bot + get_task =="
-  CALL_ID="rc-$(openssl rand -hex 8)"
-  BOT=$(curl -sf -H "$AUTH" -H 'Content-Type: application/json' \
-    -d "{\"call_id\":\"$CALL_ID\",\"user_id\":\"demo-user\",\"device_id\":\"$DEVICE_ID\",\"tool\":\"local-bot\",\"intent\":\"read\",\"arguments\":{\"goal\":\"ci-e2e\"}}" \
-    "$HTTP_BASE/v1/tools/call")
+  log "== MCP long_running local-bot + get_task =="
+  BOT="$(mcp_call_device_tool local-bot read '{"goal":"ci-e2e"}' "$DEVICE_ID")"
   echo "$BOT" | jq .
+  CALL_ID="$(echo "$BOT" | jq -r '.call_id // empty')"
+  [[ -n "$CALL_ID" ]] || { log "local-bot missing call_id"; exit 1; }
   TASK_STATUS=""
   for _ in $(seq 1 80); do
-    TASK=$(curl -sf -H "$AUTH" "$HTTP_BASE/v1/tasks/$CALL_ID?device_id=$DEVICE_ID&user_id=demo-user")
-    TASK_STATUS=$(echo "$TASK" | jq -r '.status // empty')
+    TASK_JSON="$(mcp_call_tool_json get_task "{\"call_id\":\"$CALL_ID\"}")"
+    echo "$TASK_JSON" | jq .
+    TASK_STATUS="$(echo "$TASK_JSON" | jq -r '.status // .result.status // empty')"
     [[ "$TASK_STATUS" == "succeeded" || "$TASK_STATUS" == "failed" ]] && break
     sleep 0.15
   done
-  echo "$TASK" | jq .
-  [[ "$TASK_STATUS" == "succeeded" ]] || { log "get_task did not succeed: $TASK"; exit 1; }
+  [[ "$TASK_STATUS" == "succeeded" ]] || { log "MCP get_task did not succeed"; exit 1; }
 fi
 
-log "== fs_write (approval required — non-interactive policy prompt => denied) =="
-WRITE=$(call_tool fs_write write '{"path":"out.txt","content":"needs-approval"}' || true)
-echo "$WRITE" | jq . || echo "$WRITE"
-if echo "$WRITE" | jq -e '.result.ok == true' >/dev/null 2>&1; then
-  log "fs_write should not succeed without approval"
+log "== MCP fs_write (approval required — non-interactive policy => denied) =="
+WRITE="$(mcp_call_device_tool fs_write write '{"path":"out.txt","content":"needs-approval"}' "$DEVICE_ID" || true)"
+echo "$WRITE" | jq . 2>/dev/null || echo "$WRITE"
+if echo "$WRITE" | jq -e '.ok == true and .result.ok == true' >/dev/null 2>&1; then
+  log "MCP fs_write should not succeed without approval"
   exit 1
 fi
 echo "$WRITE" | jq -e '.result.error_code == "approval_denied"' >/dev/null || {
-  log "expected approval_denied for fs_write"
+  log "MCP expected approval_denied for fs_write"
   exit 1
 }
 

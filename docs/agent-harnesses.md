@@ -50,15 +50,16 @@ End-to-end Standard flow (register OAuth client → authorize → MCP with beare
 |----------|---------|
 | [`examples/remote-control/mcp-clients/finclaw/mcp.json`](../examples/remote-control/mcp-clients/finclaw/mcp.json) | Sample **legacy** MCP HTTP config (`url` + bearer); token must be **≥32 bytes** and URL must include **`/mcp`** — see example README |
 | [`scripts/install-finclaw.sh`](../scripts/install-finclaw.sh) | Downloads a **pinned** FinClaw release (BYO; separate license) |
-| [`scripts/remote-control-finclaw-e2e.sh`](../scripts/remote-control-finclaw-e2e.sh) | CI/local e2e: FinClaw `mcp outbound-test` + gateway HTTP scenarios |
+| [`scripts/remote-control-finclaw-e2e.sh`](../scripts/remote-control-finclaw-e2e.sh) | CI/local e2e: FinClaw `mcp outbound-test` + MCP `tools/call` through gateway to FinSafe-backed device |
+| [`scripts/mcp-legacy-jsonrpc.sh`](../scripts/mcp-legacy-jsonrpc.sh) | Shared legacy-bearer MCP JSON-RPC helpers for e2e |
 | [`examples/remote-control/README.md`](../examples/remote-control/README.md) | Stack diagram and demo steps |
 
-FinClaw v0.15.0 is documented in that README as having **no non-LLM remote `tools/call` client**; e2e uses `mcp outbound-test` for handshake and **HTTP** for tool scenarios where needed.
+FinClaw v0.15.0 is documented in that README as having **no non-LLM remote `tools/call` client**; e2e uses `mcp outbound-test` for handshake and **`scripts/mcp-legacy-jsonrpc.sh`** for tool scenarios over MCP `/mcp`.
 
 To try FinClaw against the **legacy** remote-control stack:
 
 1. Start gateway from [`examples/remote-control/docker-compose.yml`](../examples/remote-control/docker-compose.yml) (MCP on host port **8789**).
-2. Run `fintetherd` on the host with env from the example README (`FINTETHER_MCP_TOKENS_JSON` must include the `demo` token).
+2. Run `fintetherd` on the host with env from the example README (`FINTETHER_MCP_TOKENS_JSON` must map `demo-mcp-token-for-remote-control-stack` → your enrolled `user_id`, e.g. `demo-user`).
 3. Point FinClaw at the sample `mcp.json` path above (adjust URL if not on localhost).
 
 Install (optional): `FINCLAW_BIN="$(bash scripts/install-finclaw.sh)"` — you accept FinClaw’s own terms ([`docs/finsafe-backend.md`](finsafe-backend.md) FinClaw section).
