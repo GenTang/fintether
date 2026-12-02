@@ -29,13 +29,59 @@ There are three pieces, and you run all of them yourself:
 
 And one person: **you, the owner**. You set one password on your gateway, pair each device, decide which agent may use which tools, and click **Approve** before anything is written on a device.
 
+## What is open source here?
+
+| Layer | What it is |
+|---|---|
+| **This repository (Apache-2.0)** | `fintether-gateway`, `fintetherd`, MCP/OAuth operator surfaces, built-in execution backend, hash-chained audit |
+| **Optional add-on ([FinShield](docs/finshield.md))** | OS-level confinement for tool runs; separate product and license |
+| **Reference / ecosystem** | [FinClaw harness](docs/agent-harnesses.md) — not required to self-host |
+| **Commercial** | [FinTether Enterprise](docs/editions.md) |
+
 ## Architecture
 
 ![FinTether architecture: agents and operators call the gateway; the enrolled device dials out; policy, approval, and allowlisted tools run on-device; optional FinShield execution guard; audit logs are local on gateway and device.](docs/architecture.png)
 
 How a request travels: the agent calls your gateway's MCP address → the gateway checks the agent's permission and forwards the request over the connection the device opened → `fintetherd` checks your local policy, runs the allowed tool inside the folders you chose (optionally inside FinShield), and sends only the result back. Reads you allowed run straight away. Writes wait for your click in the browser. Both the gateway and the device keep their own tamper-evident audit log on disk.
 
+### What you run vs. what's in the repo
+
+Self-hosting needs **two programs from this repository** (release binaries or install scripts). The other top-level `fintether-*` crates are libraries and developer tools.
+
+| You install / run | Built from | Ignore for first-time setup |
+|---|---|---|
+| **`fintether-gateway`** | `fintether-server` crate (`src/bin/fintether-gateway.rs`) | Protocol, audit, and test crates (see [developer guide](docs/developer-guide.md)) |
+| **`fintetherd`** | `fintetherd` crate (uses `fintether-agent`, `fintether-runtime`, …) | `fintether-cli` (audit verify and dev ops), `fintether-testkit` / `fintether-integration` (tests) |
+| **Your MCP agent** | Not in this repo | `fintether-agent` is for embedders, not the chat agent you use daily |
+
+### Trust and session flows
+
+Device **pairing** and the ongoing **outbound WebSocket** are separate from **agent OAuth 2.1 + PKCE**. See the [sequence diagram in Concepts](docs/concepts.md#two-trust-paths).
+
+### The five steps, at a glance
+
+1. **Gateway:** put `fintether-gateway` on a server that has a domain name and a TLS certificate (for example a free Let's Encrypt certificate). → [gateway-setup](docs/gateway-setup.md)
+2. **Owner:** open the gateway's one-time setup page and choose your owner password. → [gateway-setup § Create the owner](docs/gateway-setup.md#5-create-the-owner-account)
+3. **Device:** on your Mac or Linux computer, run `fintetherd pair`, type the gateway address and the pairing code from your owner page, then keep `fintetherd connect` running with the folders you want to share. → [fintetherd](docs/fintetherd.md)
+4. **Agent:** register your agent with the gateway once, then sign in from the agent and choose which tools it may use. → [connect-an-agent](docs/connect-an-agent.md)
+5. **Work:** the agent reads files you allowed, and asks you before it writes. → [pairing-and-approvals](docs/pairing-and-approvals.md)
+
+### v0.1.0 at a glance
+
+| | Supported now | Not yet / known limits |
+|---|---|---|
+| **Device** | macOS (Apple silicon), Linux x86_64 | Windows device daemon |
+| **Gateway** | Linux x64 and arm64 release tarballs | macOS gateway binary in v0.1.0 |
+| **Connectivity** | Live session while `fintetherd connect` runs | No offline tool-call queue if the device sleeps |
+| **Trust** | [Releases](https://github.com/finogeeks/fintether/releases) ship `SHA256SUMS` | Unsigned binaries (macOS Gatekeeper on first run) |
+
 ## Get started
+
+- **Operator (recommended):** release `install.sh` / `install-gateway.sh` and [agent setup overview](docs/agent-setup.md) — no Rust.
+- **Guided walkthrough:** [getting started](docs/getting-started.md).
+- **Contributor / embedder:** [developer guide](docs/developer-guide.md) · [build from source](docs/build-from-source.md).
+
+### Setup
 
 | I want to… | Go to |
 |---|---|
@@ -48,18 +94,25 @@ How a request travels: the agent calls your gateway's MCP address → the gatewa
 | Install the gateway on Linux (root) | [gateway-setup → automated install](docs/gateway-setup.md#automated-install-recommended) (download `install-gateway.sh` from the release tag `v<ver>`, not `main`) |
 | Install and run `fintetherd` on my device, and know every option | [fintetherd guide](docs/fintetherd.md) |
 | Let a device connect to my gateway, and approve what agents do | [Pairing and approvals](docs/pairing-and-approvals.md) |
+
+### Agents
+
+| I want to… | Go to |
+|---|---|
 | Point Cursor, Codex or my own agent at the gateway | [Connect an agent](docs/connect-an-agent.md) |
+
+### Hardening
+
+| I want to… | Go to |
+|---|---|
 | Add FinShield on the device | [Use FinShield with fintetherd](docs/finshield.md) |
+
+### Maintain and develop
+
+| I want to… | Go to |
+|---|---|
 | Update fintetherd or the gateway | [Updating](docs/updating.md) |
 | Compile from source (**developers only** — not for agents) | [Build from source (advanced)](docs/build-from-source.md) |
-
-### The five steps, at a glance
-
-1. **Gateway:** put `fintether-gateway` on a server that has a domain name and a TLS certificate (for example a free Let's Encrypt certificate). → [gateway-setup](docs/gateway-setup.md)
-2. **Owner:** open the gateway's one-time setup page and choose your owner password. → [gateway-setup § Create the owner](docs/gateway-setup.md#5-create-the-owner-account)
-3. **Device:** on your Mac or Linux computer, run `fintetherd pair`, type the gateway address and the pairing code from your owner page, then keep `fintetherd connect` running with the folders you want to share. → [fintetherd](docs/fintetherd.md)
-4. **Agent:** register your agent with the gateway once, then sign in from the agent and choose which tools it may use. → [connect-an-agent](docs/connect-an-agent.md)
-5. **Work:** the agent reads files you allowed, and asks you before it writes. → [pairing-and-approvals](docs/pairing-and-approvals.md)
 
 ## Recommended: run with FinShield
 
@@ -108,7 +161,7 @@ Details: [security checklist](docs/gateway-setup.md#security-checklist), [SECURI
 
 ## Editions
 
-This repository is **FinTether**, open source under Apache-2.0. **FinTether Enterprise** is the commercial edition. See [finaios.ai](https://finaios.ai/en/products/fintether/enterprise/).
+This repository is **FinTether**, open source under Apache-2.0. **FinTether Enterprise** is the commercial edition. See [editions.md](docs/editions.md) and [finaios.ai](https://finaios.ai/en/products/fintether/enterprise/).
 
 ## License
 

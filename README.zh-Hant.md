@@ -29,13 +29,59 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 還有一個人：**你，所有者**。你在閘道器上設定一個密碼，為每臺裝置配對，決定哪個AI 代理可以使用哪些工具，並且在裝置上寫入任何內容之前點選**批准**。
 
+## 哪些是開源的？
+
+| 層級 | 說明 |
+|---|---|
+| **本倉庫（Apache-2.0）** | `fintether-gateway`、`fintetherd`、MCP/OAuth 操作介面、內建執行後端、雜湊鏈稽核 |
+| **可選元件（[FinShield](docs/finshield.zh-Hans.md)）** | 工具執行的作業系統級隔離；獨立產品與授權 |
+| **參考 / 生態** | [FinClaw 參考 harness](docs/agent-harnesses.md) — 自架不必安裝 |
+| **商業版** | [FinTether Enterprise](docs/editions.md) |
+
 ## 架構
 
 ![FinTether 架構：AI 代理和操作者呼叫閘道器；已註冊的裝置主動外連；策略、審批和允許列表中的工具在裝置上執行；可選的 FinShield 執行防護；審計日誌分別留在閘道器和裝置本地。](docs/architecture.png)
 
 一次請求的路徑：AI 代理呼叫你閘道器的 MCP 地址 → 閘道器檢查AI 代理的許可權，並透過裝置主動建立的連線轉發請求 → `fintetherd` 檢查你本地的策略，在你選定的資料夾內執行允許的工具（可選在 FinShield 中執行），只把結果發回。你允許的讀取會立即執行；寫入會等待你在瀏覽器中點選。閘道器和裝置各自在本地磁碟上儲存防篡改的審計日誌。
 
+### 你要執行什麼 vs 倉庫裡有什麼
+
+自架只需要**本倉庫的兩個程式**（發行版二進位或安裝腳本）。其他頂層的 `fintether-*` crate 是函式庫與開發工具。
+
+| 安裝 / 執行 | 構建自 | 首次安裝可忽略 |
+|---|---|---|
+| **`fintether-gateway`** | `fintether-server` crate（`src/bin/fintether-gateway.rs`） | 協定、稽核、測試 crate（見[開發者指南](docs/developer-guide.md)） |
+| **`fintetherd`** | `fintetherd` crate（依賴 `fintether-agent`、`fintether-runtime` 等） | `fintether-cli`（稽核校驗與開發運維）、`fintether-testkit` / `fintether-integration`（測試） |
+| **你的 MCP AI 代理** | 不在本倉庫 | `fintether-agent` 供嵌入方使用，不是你日常用的聊天 AI 代理 |
+
+### 信任與會話流程
+
+裝置**配對**與持續的**出站 WebSocket** 獨立於 AI 代理的 **OAuth 2.1 + PKCE**。參見[概念文件中的時序圖](docs/concepts.md#two-trust-paths)。
+
+### 五個步驟一覽
+
+1. **閘道器：**把 `fintether-gateway` 放到一臺有域名和 TLS 證書的伺服器上（例如免費的 Let's Encrypt 證書）。→ [部署閘道器](docs/gateway-setup.zh-Hans.md)
+2. **所有者：**開啟閘道器的一次性設定頁面，設定你的所有者密碼。→ [部署閘道器 § 建立所有者賬號](docs/gateway-setup.zh-Hans.md#5-创建所有者账号)
+3. **裝置：**在你的 Mac 或 Linux 電腦上執行 `fintetherd pair`，輸入閘道器地址和所有者頁面上生成的配對碼，然後讓 `fintetherd connect` 帶著你想共享的資料夾持續執行。→ [fintetherd](docs/fintetherd.zh-Hans.md)
+4. **AI 代理：**在閘道器上為AI 代理登記一次，然後從AI 代理發起登入，並選擇它可以使用的工具。→ [接入AI 代理](docs/connect-an-agent.zh-Hans.md)
+5. **開始工作：**AI 代理讀取你允許的檔案，寫入前先徵求你的同意。→ [配對與審批](docs/pairing-and-approvals.zh-Hans.md)
+
+### v0.1.0 一覽
+
+| | 目前支援 | 尚未支援 / 已知限制 |
+|---|---|---|
+| **裝置** | macOS（Apple 晶片）、Linux x86_64 | Windows 裝置守護程序 |
+| **閘道器** | Linux x64 / arm64 發行包 | v0.1.0 無 macOS 閘道器二進位 |
+| **連線** | `fintetherd connect` 執行時的即時會話 | 裝置休眠時無離線工具呼叫佇列 |
+| **信任** | [Releases](https://github.com/finogeeks/fintether/releases) 提供 `SHA256SUMS` | 二進位未簽名（macOS 首次需處理 Gatekeeper） |
+
 ## 開始使用
+
+- **運維（推薦）：**發行版 `install.sh` / `install-gateway.sh` 與[智慧代理安裝概述](docs/agent-setup.md) — 無需 Rust。
+- **跟著文件走：**[快速開始](docs/getting-started.zh-Hans.md)。
+- **貢獻者 / 嵌入方：**[開發者指南](docs/developer-guide.md) · [從原始碼構建](docs/build-from-source.zh-Hans.md)。
+
+### 安裝
 
 | 我想… | 去這裡 |
 |---|---|
@@ -46,18 +92,25 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 | 在雲伺服器上部署真正的閘道器，並配置 TLS 證書 | [部署閘道器](docs/gateway-setup.zh-Hans.md) |
 | 在裝置上安裝並執行 `fintetherd`，弄懂每個引數 | [fintetherd 使用指南](docs/fintetherd.zh-Hans.md) |
 | 允許裝置連線我的閘道器，審批AI 代理的操作 | [配對與審批](docs/pairing-and-approvals.zh-Hans.md) |
-| 讓 Cursor、Codex 或我自己的AI 代理連線閘道器 | [接入AI 代理](docs/connect-an-agent.zh-Hans.md) |
+
+### 接入 AI 代理
+
+| 我想… | 去這裡 |
+|---|---|
+| 讓 Cursor、Codex 或我自己的 AI 代理連線閘道器 | [接入AI 代理](docs/connect-an-agent.zh-Hans.md) |
+
+### 加固
+
+| 我想… | 去這裡 |
+|---|---|
 | 在裝置上加上 FinShield | [與 fintetherd 一起使用 FinShield](docs/finshield.zh-Hans.md) |
+
+### 維護與開發
+
+| 我想… | 去這裡 |
+|---|---|
 | 更新 fintetherd 或閘道器 | [更新](docs/updating.zh-Hans.md) |
 | 從原始碼編譯（**僅供開發者**，非智慧代理路徑） | [從原始碼構建（進階）](docs/build-from-source.zh-Hans.md) |
-
-### 五個步驟一覽
-
-1. **閘道器：**把 `fintether-gateway` 放到一臺有域名和 TLS 證書的伺服器上（例如免費的 Let's Encrypt 證書）。→ [部署閘道器](docs/gateway-setup.zh-Hans.md)
-2. **所有者：**開啟閘道器的一次性設定頁面，設定你的所有者密碼。→ [部署閘道器 § 建立所有者賬號](docs/gateway-setup.zh-Hans.md#5-创建所有者账号)
-3. **裝置：**在你的 Mac 或 Linux 電腦上執行 `fintetherd pair`，輸入閘道器地址和所有者頁面上生成的配對碼，然後讓 `fintetherd connect` 帶著你想共享的資料夾持續執行。→ [fintetherd](docs/fintetherd.zh-Hans.md)
-4. **AI 代理：**在閘道器上為AI 代理登記一次，然後從AI 代理發起登入，並選擇它可以使用的工具。→ [接入AI 代理](docs/connect-an-agent.zh-Hans.md)
-5. **開始工作：**AI 代理讀取你允許的檔案，寫入前先徵求你的同意。→ [配對與審批](docs/pairing-and-approvals.zh-Hans.md)
 
 ## 推薦：與 FinShield 一起執行
 
@@ -78,7 +131,7 @@ FinTether 決定AI 代理可以在裝置上呼叫*哪些*工具；FinShield 用�
 - **AI 代理和模型需自備。**FinTether 不帶聊天介面，也不帶大模型。
 - **裝置必須線上。**如果裝置休眠或 `fintetherd connect` 沒在執行，這次工具呼叫會立即失敗，沒有離線佇列。AI 代理的其他工作不受影響。
 - **限制由你來設計。**資料夾、策略、審批和 FinShield 是你收緊AI 代理能力範圍的手段。把兩臺電腦連起來，本身並不提供任何保護。
-- **目前支援的平臺：**裝置守護程序支援 **macOS（Apple 晶片）** 和 **Linux**。Windows 裝置支援正在開發中，暫不可用。閘道器執行在 Linux 伺服器上（本地試用也可以用 macOS）。
+- **目前支援的平臺：**裝置守護程序支援 **macOS（Apple 晶片）** 和 **Linux x86_64**。Windows 裝置支援正在開發中，暫不可用。生產閘道器執行在 **Linux x64 或 arm64**；v0.1.0 無 macOS 閘道器二進位。詳情見上文 **v0.1.0 一覽**。
 - **釋出狀態：**FinTether 尚處於 1.0 之前。**v0.1.0** 已發布於 [Releases 頁面](https://github.com/finogeeks/fintether/releases)，附 `SHA256SUMS`。下載的程式**未簽名**，macOS 第一次執行時會出現 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)說明了如何放行）。首次安裝請使用帶 tag 的 `install.sh` / `install-gateway.sh` 與 [agent-setup.md](docs/agent-setup.md) 中的技能，不要從原始碼構建。
 
 ## 安全概覽
@@ -106,7 +159,7 @@ FinTether 決定AI 代理可以在裝置上呼叫*哪些*工具；FinShield 用�
 
 ## 版本
 
-本倉庫是 **FinTether**，以 Apache-2.0 開源。**FinTether Enterprise** 是商業版本。詳見 [finaios.ai](https://finaios.ai/zh-hant/products/fintether/enterprise/)。
+本倉庫是 **FinTether**，以 Apache-2.0 開源。**FinTether Enterprise** 是商業版本。詳見 [editions.md](docs/editions.md) 與 [finaios.ai](https://finaios.ai/zh-hant/products/fintether/enterprise/)。
 
 ## 許可
 

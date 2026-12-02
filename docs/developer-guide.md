@@ -55,6 +55,8 @@ flowchart LR
 | `fintether-agent` | Embeddable device daemon library: `ToolProvider`, `DelegateCatalog`, policy, approval/audit traits, pluggable `Transport` (default `wss`) |
 | `fintether-server` | Gateway library + `fintether-gateway` (device WSS, operator HTTP, **MCP**, hash-chained audit) |
 | `fintetherd` | Headless daemon: built-in fs tools + hot-reloaded `tools.toml` (command / `mcp_stdio` / long-running bots), policy + device approval |
+| `fintether-runtime` | Managed runtime catalog, install integrity checks, environment preparation (workspace MCP flows) |
+| `fintether-audit` | Shared hash-chained JSONL audit types and verification used by gateway and device |
 | `fintether-cli` | Dev cloud operator: enroll, list online, call tools, `delegate_task`, `get_task`, audit verify |
 | `fintether-testkit` | Echo `ToolProvider`, fake `BotRunner` (test double only), programmable `ApprovalUi`, JSONL audit |
 | `fintether-integration` | In-process and real-process gateway + device daemon tests |

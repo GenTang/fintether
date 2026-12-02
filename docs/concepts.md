@@ -17,6 +17,48 @@ The agent never talks to the device directly. The device never accepts incoming 
 
 See also the [architecture diagram](architecture.png) and the [47-second video](../README.md).
 
+## Two trust paths
+
+FinTether uses two separate paths: the device maintains an **outbound session** to your gateway, and each **agent** authenticates with **OAuth 2.1 + PKCE**. They do not share credentials.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Owner as Owner (browser)
+    participant GW as fintether-gateway
+    participant Dev as fintetherd (device)
+    participant Agent as MCP agent
+
+    Note over Owner,Dev: One-time device enrollment (outbound path)
+    Owner->>GW: Create pairing code (15 min)
+    Dev->>GW: fintetherd pair (HTTPS, pin gateway identity)
+    Owner->>Dev: Confirm pairing on device
+    Dev->>GW: fintetherd connect (outbound WebSocket, stays open)
+
+    Note over Owner,Agent: Agent authorization (OAuth 2.1 + PKCE)
+    Owner->>GW: Register OAuth client for agent
+    Agent->>GW: Authorization request + PKCE
+    Owner->>GW: Consent (one device, named tools)
+    GW->>Agent: Access + refresh tokens
+
+    Note over Agent,Dev: Tool call (device session must be online)
+    Agent->>GW: MCP tools/call (bearer token)
+    GW->>GW: Verify token, tool grant, device online
+    GW->>Dev: Forward on existing outbound session
+    Dev->>Dev: policy.json, folders, optional FinShield
+    alt write or policy prompt
+        Dev->>Owner: Approval link (browser)
+        Owner->>GW: Approve
+        GW->>Dev: Resume
+    end
+    Dev->>GW: Result
+    GW->>Agent: MCP result
+    GW->>GW: Append gateway audit entry
+    Dev->>Dev: Append device audit entry
+```
+
+If the device is offline or `fintetherd connect` is not running, the gateway returns failure immediately for that tool call. There is **no** offline queue or replay when the device comes back.
+
 ## Pieces and people
 
 | Term | Plain meaning | Where you see it |
