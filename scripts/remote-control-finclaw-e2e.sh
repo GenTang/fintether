@@ -56,6 +56,8 @@ FINTETHER_ADMIN_TOKEN="$ADMIN_TOKEN" \
 FINTETHER_MCP_TOKENS_JSON="$MCP_JSON" \
 FINTETHER_ALLOW_INSECURE_PLAINTEXT=1 \
 FINTETHER_INSECURE_HTTP=1 \
+FINTETHER_INSECURE_MCP=1 \
+FINTETHER_MCP_USER_ID=demo-user \
   "$ROOT/target/debug/fintether-gateway" >/tmp/gw-rc.log 2>&1 &
 GW_PID=$!
 
@@ -204,12 +206,19 @@ echo "$WRITE" | jq -e '.result.error_code == "approval_denied"' >/dev/null || {
   exit 1
 }
 
-log "== FinClaw: MCP tools/list via mcp.json (bearer headers) =="
-log "NOTE: finclaw-cli v0.15.0 sends Authorization from mcp.json; ./config/mcp-servers.yaml is not used for this probe."
-FINCLAW_MCP_JSON="$TMP/finclaw-mcp.json"
-python3 -c 'import json,sys; port,token=sys.argv[1:3]; print(json.dumps({"mcpServers":{"fintether-remote":{"url":f"http://127.0.0.1:{port}/mcp","headers":{"Authorization":f"Bearer {token}"}}}}, indent=2))' \
-  "$MCP" "$MCP_BEARER" >"$FINCLAW_MCP_JSON"
-"$FINCLAW_BIN" mcp call --config "$FINCLAW_MCP_JSON" tools/list
+log "== FinClaw: outbound MCP initialize probe (no LLM) =="
+log "NOTE: finclaw-cli v0.15.0 outbound-test does not send mcp-servers.yaml Authorization; gateway uses FINTETHER_INSECURE_MCP + demo-user for this probe."
+log "NOTE: Tool scenarios above use scripts/mcp-legacy-jsonrpc.py with Bearer (production path when INSECURE_MCP is unset)."
+FINCLAW_DRIVE="$TMP/finclaw-drive"
+mkdir -p "$FINCLAW_DRIVE/config"
+cat >"$FINCLAW_DRIVE/config/mcp-servers.yaml" <<EOF
+servers:
+  - id: fintether-remote
+    url: http://127.0.0.1:$MCP/mcp
+    headers:
+      Authorization: "Bearer ${MCP_BEARER}"
+EOF
+( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
 
 AUDIT="$DEVICE/audit.jsonl"
 test -s "$AUDIT" || { log "missing audit log"; exit 1; }
