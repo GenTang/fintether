@@ -39,9 +39,6 @@ python3 - "$VERSION" "$SHA" "$OUT_DIR" "$IMG_AMD64" "$IMG_ARM64" "$GW_X64" "$GW_
 import sys
 from pathlib import Path
 
-sys.path.insert(0, sys.argv[9])
-from release_common import release_metadata, write_release_metadata, write_sha256sums
-
 (
     version,
     sha,
@@ -55,6 +52,8 @@ from release_common import release_metadata, write_release_metadata, write_sha25
     daemon_win,
     _scripts,
 ) = sys.argv[1:12]
+sys.path.insert(0, _scripts)
+from release_common import release_metadata, write_release_metadata, write_sha256sums
 out = Path(out_dir)
 meta = release_metadata(
     version=version,
