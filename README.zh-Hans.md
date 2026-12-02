@@ -29,13 +29,59 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 
 还有一个人：**你，所有者**。你在网关上设置一个密码，为每台设备配对，决定哪个智能体可以使用哪些工具，并且在设备上写入任何内容之前点击**批准**。
 
+## 哪些是开源的？
+
+| 层级 | 说明 |
+|---|---|
+| **本仓库（Apache-2.0）** | `fintether-gateway`、`fintetherd`、MCP/OAuth 操作界面、内置执行后端、哈希链审计 |
+| **可选组件（[FinShield](docs/finshield.zh-Hans.md)）** | 工具运行的操作系统级隔离；独立产品与许可 |
+| **参考 / 生态** | [FinClaw 参考 harness](docs/agent-harnesses.md) — 自托管不必安装 |
+| **商业版** | [FinTether Enterprise](docs/editions.md) |
+
 ## 架构
 
 ![FinTether 架构：智能体和操作者调用网关；已注册的设备主动外连；策略、审批和允许列表中的工具在设备上运行；可选的 FinShield 执行防护；审计日志分别留在网关和设备本地。](docs/architecture.png)
 
 一次请求的路径：智能体调用你网关的 MCP 地址 → 网关检查智能体的权限，并通过设备主动建立的连接转发请求 → `fintetherd` 检查你本地的策略，在你选定的文件夹内运行允许的工具（可选在 FinShield 中运行），只把结果发回。你允许的读取会立即执行；写入会等待你在浏览器中点击。网关和设备各自在本地磁盘上保存防篡改的审计日志。
 
+### 你要运行什么 vs 仓库里有什么
+
+自托管只需要**本仓库的两个程序**（发行版二进制或安装脚本）。其他顶层的 `fintether-*` crate 是库和开发工具。
+
+| 安装 / 运行 | 构建自 | 首次安装可忽略 |
+|---|---|---|
+| **`fintether-gateway`** | `fintether-server` crate（`src/bin/fintether-gateway.rs`） | 协议、审计、测试 crate（见[开发者指南](docs/developer-guide.md)） |
+| **`fintetherd`** | `fintetherd` crate（依赖 `fintether-agent`、`fintether-runtime` 等） | `fintether-cli`（审计校验与开发运维）、`fintether-testkit` / `fintether-integration`（测试） |
+| **你的 MCP 智能体** | 不在本仓库 | `fintether-agent` 供嵌入方使用，不是你日常用的聊天智能体 |
+
+### 信任与会话流程
+
+设备**配对**与持续的**出站 WebSocket**独立于智能体的 **OAuth 2.1 + PKCE**。参见[概念文档中的时序图](docs/concepts.md#two-trust-paths)。
+
+### 五个步骤一览
+
+1. **网关：**把 `fintether-gateway` 放到一台有域名和 TLS 证书的服务器上（例如免费的 Let's Encrypt 证书）。→ [部署网关](docs/gateway-setup.zh-Hans.md)
+2. **所有者：**打开网关的一次性设置页面，设置你的所有者密码。→ [部署网关 § 创建所有者账号](docs/gateway-setup.zh-Hans.md#5-创建所有者账号)
+3. **设备：**在你的 Mac 或 Linux 电脑上运行 `fintetherd pair`，输入网关地址和所有者页面上生成的配对码，然后让 `fintetherd connect` 带着你想共享的文件夹持续运行。→ [fintetherd](docs/fintetherd.zh-Hans.md)
+4. **智能体：**在网关上为智能体登记一次，然后从智能体发起登录，并选择它可以使用的工具。→ [接入智能体](docs/connect-an-agent.zh-Hans.md)
+5. **开始工作：**智能体读取你允许的文件，写入前先征求你的同意。→ [配对与审批](docs/pairing-and-approvals.zh-Hans.md)
+
+### v0.1.0 一览
+
+| | 当前支持 | 尚未支持 / 已知限制 |
+|---|---|---|
+| **设备** | macOS（Apple 芯片）、Linux x86_64 | Windows 设备守护进程 |
+| **网关** | Linux x64 / arm64 发行包 | v0.1.0 无 macOS 网关二进制 |
+| **连接** | `fintetherd connect` 运行时的实时会话 | 设备休眠时无离线工具调用队列 |
+| **信任** | [Releases](https://github.com/finogeeks/fintether/releases) 提供 `SHA256SUMS` | 二进制未签名（macOS 首次需处理 Gatekeeper） |
+
 ## 开始使用
+
+- **运维（推荐）：**发行版 `install.sh` / `install-gateway.sh` 与[智能体安装概述](docs/agent-setup.md) — 无需 Rust。
+- **跟着文档走：**[快速开始](docs/getting-started.zh-Hans.md)。
+- **贡献者 / 嵌入方：**[开发者指南](docs/developer-guide.md) · [从源码构建](docs/build-from-source.zh-Hans.md)。
+
+### 安装
 
 | 我想… | 去这里 |
 |---|---|
@@ -46,18 +92,25 @@ https://github.com/user-attachments/assets/bb398df7-f7fa-46fa-a0a5-3e933f0a02b6
 | 在云服务器上部署真正的网关，并配置 TLS 证书 | [部署网关](docs/gateway-setup.zh-Hans.md) |
 | 在设备上安装并运行 `fintetherd`，弄懂每个参数 | [fintetherd 使用指南](docs/fintetherd.zh-Hans.md) |
 | 允许设备连接我的网关，审批智能体的操作 | [配对与审批](docs/pairing-and-approvals.zh-Hans.md) |
+
+### 接入智能体
+
+| 我想… | 去这里 |
+|---|---|
 | 让 Cursor、Codex 或我自己的智能体连接网关 | [接入智能体](docs/connect-an-agent.zh-Hans.md) |
+
+### 加固
+
+| 我想… | 去这里 |
+|---|---|
 | 在设备上加上 FinShield | [与 fintetherd 一起使用 FinShield](docs/finshield.zh-Hans.md) |
+
+### 维护与开发
+
+| 我想… | 去这里 |
+|---|---|
 | 更新 fintetherd 或网关 | [更新](docs/updating.zh-Hans.md) |
 | 从源码编译（**仅供开发者**，非智能体路径） | [从源码构建（进阶）](docs/build-from-source.zh-Hans.md) |
-
-### 五个步骤一览
-
-1. **网关：**把 `fintether-gateway` 放到一台有域名和 TLS 证书的服务器上（例如免费的 Let's Encrypt 证书）。→ [部署网关](docs/gateway-setup.zh-Hans.md)
-2. **所有者：**打开网关的一次性设置页面，设置你的所有者密码。→ [部署网关 § 创建所有者账号](docs/gateway-setup.zh-Hans.md#5-创建所有者账号)
-3. **设备：**在你的 Mac 或 Linux 电脑上运行 `fintetherd pair`，输入网关地址和所有者页面上生成的配对码，然后让 `fintetherd connect` 带着你想共享的文件夹持续运行。→ [fintetherd](docs/fintetherd.zh-Hans.md)
-4. **智能体：**在网关上为智能体登记一次，然后从智能体发起登录，并选择它可以使用的工具。→ [接入智能体](docs/connect-an-agent.zh-Hans.md)
-5. **开始工作：**智能体读取你允许的文件，写入前先征求你的同意。→ [配对与审批](docs/pairing-and-approvals.zh-Hans.md)
 
 ## 推荐：与 FinShield 一起运行
 
@@ -78,7 +131,7 @@ FinTether 决定智能体可以在设备上调用*哪些*工具；FinShield 用�
 - **智能体和模型需自备。**FinTether 不带聊天界面，也不带大模型。
 - **设备必须在线。**如果设备休眠或 `fintetherd connect` 没在运行，这次工具调用会立即失败，没有离线队列。智能体的其他工作不受影响。
 - **限制由你来设计。**文件夹、策略、审批和 FinShield 是你收紧智能体能力范围的手段。把两台电脑连起来，本身并不提供任何保护。
-- **目前支持的平台：**设备守护进程支持 **macOS（Apple 芯片）** 和 **Linux**。Windows 设备支持正在开发中，暂不可用。网关运行在 Linux 服务器上（本地试用也可以用 macOS）。
+- **目前支持的平台：**设备守护进程支持 **macOS（Apple 芯片）** 和 **Linux x86_64**。Windows 设备支持正在开发中，暂不可用。生产网关运行在 **Linux x64 或 arm64**；v0.1.0 无 macOS 网关二进制。详情见上文 **v0.1.0 一览**。
 - **发布状态：**FinTether 尚处于 1.0 之前。**v0.1.0** 已发布在 [Releases 页面](https://github.com/finogeeks/fintether/releases)，附 `SHA256SUMS`。下载的程序**未签名**，macOS 第一次运行时会出现 Gatekeeper 警告（[fintetherd 指南](docs/fintetherd.zh-Hans.md#macos允许运行未签名的程序)说明了如何放行）。首次安装请使用带 tag 的 `install.sh` / `install-gateway.sh` 与 [agent-setup.md](docs/agent-setup.md) 中的技能，不要从源码编译。
 
 ## 安全概览
@@ -106,7 +159,7 @@ FinTether 决定智能体可以在设备上调用*哪些*工具；FinShield 用�
 
 ## 版本
 
-本仓库是 **FinTether**，以 Apache-2.0 开源。**FinTether Enterprise** 是商业版本。详见 [finaios.ai](https://finaios.ai/zh-hans/products/fintether/enterprise/)。
+本仓库是 **FinTether**，以 Apache-2.0 开源。**FinTether Enterprise** 是商业版本。详见 [editions.md](docs/editions.md) 与 [finaios.ai](https://finaios.ai/zh-hans/products/fintether/enterprise/)。
 
 ## 许可
 
