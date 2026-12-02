@@ -7,7 +7,14 @@ on:
       - "scripts/package-release.sh"
       - "scripts/check-release-artifact.sh"
       - "scripts/release-rustflags.sh"
+      - "scripts/release_common.py"
+      - "scripts/collect-hybrid-release-assets.sh"
       - "scripts/tests/test_release_scripts.py"
+      - "packaging/**"
+      - "install.sh"
+      - "install-windows.ps1"
+      - "install-fintetherd.cmd"
+      - ".github/workflows/release.yml"
       - ".github/workflows/release-packaging-hygiene.yml"
   push:
     branches: [main]
@@ -15,6 +22,13 @@ on:
       - "scripts/package-release.sh"
       - "scripts/check-release-artifact.sh"
       - "scripts/release-rustflags.sh"
+      - "scripts/release_common.py"
+      - "scripts/collect-hybrid-release-assets.sh"
+      - "packaging/**"
+      - "install.sh"
+      - "install-windows.ps1"
+      - "install-fintetherd.cmd"
+      - ".github/workflows/release.yml"
       - ".github/workflows/release-packaging-hygiene.yml"
 
 permissions:
@@ -35,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Release unit tests (offline, full)
         run: python3 scripts/tests/test_release_scripts.py -v
       - name: Build release CLI with path remapping
@@ -57,8 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Release unit tests (offline, portable)
-        run: python3 scripts/tests/test_release_scripts.py -v
+      - uses: Swatinem/rust-cache@v2
       - name: Build and package fintetherd
         run: |
           # shellcheck source=scripts/release-rustflags.sh
@@ -79,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build and package fintetherd
         shell: bash
         run: |
