@@ -1793,11 +1793,7 @@ mod consent_expiry_tests {
         let (_temp, s, path) = setup();
         let w = create(&s);
         let environment = authorize(&path, &s, &w);
-        let f = upload(
-            &s,
-            &w,
-            b"printf 'started\\n';sleep 30\n",
-        );
+        let f = upload(&s, &w, b"printf 'started\\n';sleep 30\n");
         let rev = invoke(
             &s,
             Op::Publish {
