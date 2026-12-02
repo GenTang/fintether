@@ -128,10 +128,10 @@ servers:
 EOF
 ( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
 
-# shellcheck source=scripts/mcp-legacy-jsonrpc.sh
-source "$ROOT/scripts/mcp-legacy-jsonrpc.sh"
 export MCP_HTTP_BASE="http://127.0.0.1:$MCP"
 export MCP_BEARER
+# shellcheck source=scripts/mcp-legacy-jsonrpc.sh
+source "$ROOT/scripts/mcp-legacy-jsonrpc.sh"
 
 mcp_device_ok() {
   local label="$1" payload="$2"
