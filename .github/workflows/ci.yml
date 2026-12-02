@@ -136,6 +136,64 @@ jobs:
           rustup target add aarch64-unknown-linux-gnu
           cargo check -p fintether-agent -p fintetherd --target aarch64-unknown-linux-gnu
 
+  fmt-clippy-test-macos:
+    name: fmt, clippy, test (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets
+      - name: test workspace (no integration)
+        run: cargo test --workspace --exclude fintether-integration -- --test-threads=1
+      - name: integration e2e (macOS)
+        shell: bash
+        env:
+          FINTETHER_E2E_TEST_TIMEOUT_SECS: "180"
+        run: |
+          brew install zstd 2>/dev/null || true
+          chmod +x scripts/install-finsafe.sh
+          FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
+          echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
+          echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
+          cargo build -p fintether-server --bin fintether-gateway
+          cargo build -p fintetherd --bin fintetherd
+          cargo build -p fintether-cli --bin fintether-cli
+          cargo test -p fintether-integration -- --test-threads=1
+      - name: cross-check x86_64-apple-darwin
+        run: |
+          rustup target add x86_64-apple-darwin
+          cargo check -p fintether-agent -p fintetherd -p fintether-server -p fintether-audit --target x86_64-apple-darwin
+
+  fmt-clippy-test-windows:
+    name: fmt, clippy, test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets
+      - name: test workspace (no integration)
+        run: cargo test --workspace --exclude fintether-integration -- --test-threads=1
+      - name: release build fintetherd (smoke)
+        shell: bash
+        run: |
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --release --locked -p fintetherd --bin fintetherd
+
   export-schemas:
     runs-on: ubuntu-latest
     steps:

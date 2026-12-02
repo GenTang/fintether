@@ -59,7 +59,7 @@ Tell the device skill the gateway **owner origin** (for example `https://gw.exam
 | Asset | Available | Not available |
 |---|---|---|
 | Gateway | Linux x64, Linux arm64 | macOS gateway, Windows |
-| `fintetherd` | macOS arm64, Linux x64 | Linux arm64, Windows, Intel Mac |
+| `fintetherd` | macOS arm64, Linux x64, Windows x64 | Linux arm64, Intel Mac |
 | `fintether-cli` | Inside Linux **gateway** tarballs | macOS (use gateway host for `audit-verify`) |
 
 If a platform has no published binary, the skill **stops** and says so. There is **no cargo fallback**.

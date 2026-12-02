@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Attach macOS daemon archive to an existing draft at the same SHA.
+"""Attach or replace a macOS daemon archive on an existing draft (fallback path).
+
+Normal releases include macOS from GitHub Actions. Use this only to rebuild
+the macOS asset locally at the same SHA (for example a failed runner).
 
 Default is dry-run (no GitHub writes). Pass --upload to perform asset changes.
 Optional --dry-run is accepted for documentation clarity; it is the default.
@@ -26,8 +29,10 @@ from release_common import (
     assert_sha256sums_lists_exactly,
     download_named_release_asset,
     expected_hosted_asset_names,
+    expected_pre_attach_hosted_asset_names,
     fetch_draft_release,
     hosted_payload_asset_names,
+    hosted_payload_asset_names_pre_attach,
     normalize_sha,
     normalize_version,
     sha256sums_preserving_existing,
@@ -81,7 +86,7 @@ def assert_clean_checkout_sha(expected_sha: str) -> None:
 
 def assert_draft_lists_hosted_assets(release: dict, *, version: str) -> None:
     existing = {a.get("name") for a in release.get("assets") or []}
-    missing = [n for n in expected_hosted_asset_names(version) if n not in existing]
+    missing = [n for n in expected_pre_attach_hosted_asset_names(version) if n not in existing]
     if missing:
         raise ValueError(f"draft is missing hosted assets before Mac attach: {', '.join(missing)}")
 
@@ -146,7 +151,10 @@ def main(
 
     release_id = release["id"]
     existing = {a["name"]: a for a in release.get("assets") or []}
-    hosted_payloads = hosted_payload_asset_names(ver)
+    if f"fintetherd-v{ver}-macos-arm64.tar.gz" in existing:
+        hosted_payloads = hosted_payload_asset_names(ver)
+    else:
+        hosted_payloads = hosted_payload_asset_names_pre_attach(ver)
 
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp)

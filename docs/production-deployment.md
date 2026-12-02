@@ -51,9 +51,9 @@ See **[releasing.md](releasing.md)** for the full flow.
 
 A manual workflow, [`.github/workflows/release.yml`](../.github/workflows/release.yml), prepares a **draft** release from a commit you choose. It runs only via **Actions → Release → Run workflow** when that workflow is enabled. It does not run on push, pull request, or tag.
 
-**Hosted (Actions):** gateway Docker images (`docker save`, linux/amd64 and linux/arm64), standalone gateway tarballs (musl, linux x64 and arm64; each contains **`fintether-gateway` and `fintether-cli`**), Linux x64 `fintetherd` tar.gz (**musl** static, same target family as gateway tarballs — not glibc-linked on `ubuntu-latest`), `release-metadata.json`, and `SHA256SUMS`. Hosted Windows `fintetherd` is **not built yet**.
+**Hosted (Actions):** gateway Docker images (`docker save`, linux/amd64 and linux/arm64), standalone gateway tarballs (musl, linux x64 and arm64; each contains **`fintether-gateway` and `fintether-cli`**), `fintetherd` for Linux x64 (musl), macOS arm64, and Windows x64, `release-metadata.json`, and `SHA256SUMS`.
 
-**Owner Mac (same SHA):** Apple silicon `fintetherd` tar.gz attached with `scripts/attach-macos-draft-release.py`.
+**Owner Mac (optional, same SHA):** replace the CI macOS archive with `scripts/attach-macos-draft-release.py` if needed.
 
 For production **Standard** gateways on Linux, use the **musl gateway + CLI tarball** (supported operator path). The hosted **Docker image** is for **developer / legacy-token** use only — see [gateway-setup.md](gateway-setup.md) (Docker is not the supported Standard path). Production image build: `packaging/gateway/Dockerfile` (distinct from the root e2e `Dockerfile`).
 

@@ -43,19 +43,16 @@ def expected_hosted_asset_names(version: str) -> list[str]:
         f"fintether-gateway-v{ver}-linux-x64.tar.gz",
         f"fintether-gateway-v{ver}-linux-arm64.tar.gz",
         f"fintetherd-v{ver}-linux-x64.tar.gz",
+        f"fintetherd-v{ver}-macos-arm64.tar.gz",
+        f"fintetherd-v{ver}-windows-x64.zip",
         "release-metadata.json",
         "SHA256SUMS",
     ]
 
 
 def expected_complete_asset_names(version: str) -> list[str]:
-    ver = normalize_version(version)
-    return [
-        *expected_hosted_asset_names(ver)[:-2],
-        f"fintetherd-v{ver}-macos-arm64.tar.gz",
-        "release-metadata.json",
-        "SHA256SUMS",
-    ]
+    """Full draft/publish asset set (CI-hosted; same as hosted since v0.1+)."""
+    return expected_hosted_asset_names(version)
 
 
 def is_release_payload_file(name: str) -> bool:
@@ -124,6 +121,24 @@ SHA256_DIGEST_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 def hosted_payload_asset_names(version: str) -> list[str]:
     """Hosted payload files that belong in SHA256SUMS (every hosted asset except SHA256SUMS)."""
     return [n for n in expected_hosted_asset_names(version) if n != "SHA256SUMS"]
+
+
+def expected_pre_attach_hosted_asset_names(version: str) -> list[str]:
+    """Draft assets required before macOS attach (Linux/docker hosted only)."""
+    ver = normalize_version(version)
+    return [
+        n
+        for n in expected_hosted_asset_names(ver)
+        if "macos" not in n and "windows" not in n
+    ]
+
+
+def hosted_payload_asset_names_pre_attach(version: str) -> list[str]:
+    return [
+        n
+        for n in hosted_payload_asset_names(version)
+        if "macos" not in n and "windows" not in n
+    ]
 
 
 def parse_sha256sums_entries(text: str) -> list[tuple[str, str, str]]:
@@ -276,7 +291,8 @@ def release_metadata(
         "image_ref_local": image_ref,
         "image_archive": image_archive,
         "build_scope": scope,
-        "macos_device_archive": "owner-mac-arm64-after-draft",
+        "macos_device_archive": "github-actions-macos-arm64",
+        "windows_device_archive": "github-actions-windows-x64",
         "notes": "Registry tag promotion is not performed during draft preparation.",
     }
 
@@ -417,11 +433,11 @@ def draft_release_body(version: str, sha: str) -> str:
     return (
         f"Draft release v{ver} from commit `{sha}` (hybrid preparation).\n\n"
         "**Hosted (this draft):** gateway Docker images (`docker save`, linux/amd64 and linux/arm64), "
-        "standalone gateway + CLI tarballs (musl, linux x64 and arm64), Linux x64 `fintetherd` tarball, "
-        "`release-metadata.json`, and `SHA256SUMS` for hosted assets.\n\n"
-        "**Owner Mac (same SHA):** attach `fintetherd-v"
-        f"{ver}-macos-arm64.tar.gz` with `scripts/attach-macos-draft-release.py --upload`.\n\n"
-        "Binaries are **unsigned**; macOS ARM64 is **not notarized**. "
+        "standalone gateway + CLI tarballs (musl, linux x64 and arm64), `fintetherd` for Linux x64, "
+        "macOS arm64, and Windows x64, `release-metadata.json`, and `SHA256SUMS`.\n\n"
+        "**Optional:** replace the macOS archive locally with "
+        f"`scripts/attach-macos-draft-release.py --upload` (same SHA).\n\n"
+        "Binaries are **unsigned**; macOS builds are **not notarized**. "
         "Publishing the draft creates the git tag. Registry image promotion is a **separate** step "
         "(see `docs/releasing.md`).\n"
     )

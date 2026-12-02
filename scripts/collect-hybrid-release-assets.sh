@@ -32,8 +32,10 @@ IMG_ARM64="fintether-gateway-v${VERSION}-linux-arm64.docker.tar"
 GW_X64="fintether-gateway-v${VERSION}-linux-x64.tar.gz"
 GW_ARM64="fintether-gateway-v${VERSION}-linux-arm64.tar.gz"
 DAEMON_X64="fintetherd-v${VERSION}-linux-x64.tar.gz"
+DAEMON_MAC="fintetherd-v${VERSION}-macos-arm64.tar.gz"
+DAEMON_WIN="fintetherd-v${VERSION}-windows-x64.zip"
 
-python3 - "$VERSION" "$SHA" "$OUT_DIR" "$IMG_AMD64" "$IMG_ARM64" "$GW_X64" "$GW_ARM64" "$DAEMON_X64" "$ROOT/scripts" <<'PY'
+python3 - "$VERSION" "$SHA" "$OUT_DIR" "$IMG_AMD64" "$IMG_ARM64" "$GW_X64" "$GW_ARM64" "$DAEMON_X64" "$DAEMON_MAC" "$DAEMON_WIN" "$ROOT/scripts" <<'PY'
 import sys
 from pathlib import Path
 
@@ -49,8 +51,10 @@ from release_common import release_metadata, write_release_metadata, write_sha25
     gw_x64,
     gw_arm64,
     daemon_x64,
+    daemon_mac,
+    daemon_win,
     _scripts,
-) = sys.argv[1:10]
+) = sys.argv[1:12]
 out = Path(out_dir)
 meta = release_metadata(
     version=version,
@@ -66,6 +70,10 @@ meta["gateway_binary_archives"] = [gw_x64, gw_arm64]
 meta["gateway_binary_link"] = "musl-static (x86_64-unknown-linux-musl / aarch64-unknown-linux-musl)"
 meta["linux_device_archive"] = daemon_x64
 meta["linux_device_link"] = "musl-static (x86_64-unknown-linux-musl)"
+meta["macos_device_archive"] = daemon_mac
+meta["macos_device_link"] = "aarch64-apple-darwin (GitHub Actions macos-latest)"
+meta["windows_device_archive"] = daemon_win
+meta["windows_device_link"] = "x86_64-pc-windows-msvc (GitHub Actions windows-latest)"
 write_release_metadata(out / "release-metadata.json", meta)
 write_sha256sums(out)
 PY

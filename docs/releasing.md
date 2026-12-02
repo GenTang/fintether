@@ -1,6 +1,6 @@
 # Release process
 
-This repository ships **hosted** gateway Docker images (linux/amd64 and linux/arm64), standalone gateway binaries, Linux x64 `fintetherd`, and metadata from GitHub Actions, plus **owner-built** unsigned macOS ARM64 device archives on the maintainer Mac at the **same commit SHA**. Publication and registry promotion are **explicit, separate** steps.
+This repository ships **hosted** gateway Docker images (linux/amd64 and linux/arm64), standalone gateway binaries, Linux x64 / macOS arm64 / Windows x64 `fintetherd`, and metadata from GitHub Actions on a **manual** release workflow. Publication and registry promotion are **explicit, separate** steps. Owner Mac attach remains an optional fallback to replace the CI macOS archive at the same SHA.
 
 ## Scope
 
@@ -11,12 +11,12 @@ This repository ships **hosted** gateway Docker images (linux/amd64 and linux/ar
 | Gateway + CLI tar.gz (linux x64, **musl**) — **supported Standard server path** ([gateway-setup.md](gateway-setup.md)) | `ubuntu-latest` (Actions) | Yes |
 | Gateway + CLI tar.gz (linux arm64, **musl**) — **supported Standard server path** | `ubuntu-24.04-arm` (Actions) | Yes |
 | Linux x64 `fintetherd` tar.gz (musl) | `ubuntu-latest` (Actions) | Yes |
-| Windows `fintetherd` zip | Not built yet | No |
-| macOS ARM64 `fintetherd` tar.gz | Owner Mac only | Attached after draft |
+| Windows x64 `fintetherd` zip | `windows-latest` (Actions) | Yes |
+| macOS ARM64 `fintetherd` tar.gz | `macos-latest` (Actions) | Yes |
 
 The workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) is **manual dispatch only** and remains **disabled in GitHub** until operators enable it. This document does not authorize enabling it.
 
-## Phase 1 — Hosted draft (multi-arch gateway + Linux daemon)
+## Phase 1 — Hosted draft (multi-arch gateway + device daemons)
 
 1. Ensure `[workspace.package] version` in `Cargo.toml` on the commit to ship.
 2. When authorized, enable/run **Release** workflow on that commit with matching `version` input (no `v` prefix).
@@ -24,15 +24,17 @@ The workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml)
    - `fintether-gateway-v<ver>-linux-amd64.docker.tar` and `fintether-gateway-v<ver>-linux-arm64.docker.tar` from [`packaging/gateway/Dockerfile`](../packaging/gateway/Dockerfile) via `scripts/build-release-docker-image.sh` (gateway + CLI inside the image; **no** test TLS generation).
    - `fintether-gateway-v<ver>-linux-x64.tar.gz` and `fintether-gateway-v<ver>-linux-arm64.tar.gz` — standalone **`fintether-gateway` and `fintether-cli`**, linked with **musl** (`x86_64-unknown-linux-musl` / `aarch64-unknown-linux-musl`) for portability on common Linux servers without pinning glibc.
    - `fintetherd-v<ver>-linux-x64.tar.gz` — musl static (`x86_64-unknown-linux-musl`), same portability rationale as standalone gateway binaries (avoids linking against ubuntu-latest glibc 2.39+).
+   - `fintetherd-v<ver>-macos-arm64.tar.gz` — native Apple silicon (`aarch64-apple-darwin`).
+   - `fintetherd-v<ver>-windows-x64.zip` — native Windows x64 (`x86_64-pc-windows-msvc`).
    - `release-metadata.json` with **full 40-character** `source_commit_sha`, `image_archives`, and `gateway_binary_link`
    - `SHA256SUMS` for hosted files only
 4. A **draft** GitHub release `v<ver>` is created at `github.sha`. **No git tag** until publish.
 
 Production images set `FINTETHER_GATEWAY_IN_CONTAINER=1` so published container ports reach the process; prefer host binds to `127.0.0.1`. Operator TLS and tokens remain required. See [`packaging/gateway/README.md`](../packaging/gateway/README.md).
 
-## Phase 2 — Owner Mac attach (same SHA)
+## Phase 2 — Owner Mac attach (optional, same SHA)
 
-See [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md).
+Normally the draft is complete after Phase 1. Use owner attach only to **replace** the CI macOS archive (same SHA, matching version). See [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md).
 
 ```bash
 python3 scripts/attach-macos-draft-release.py \
@@ -115,11 +117,11 @@ bash scripts/promote-release-container.sh <ver> \
 - macOS ARM64 and Linux/Windows binaries are **unsigned / unnotarized** (see `package-release.sh` README stubs).
 - No auto-updater in this path.
 - Root [`Dockerfile`](../Dockerfile) remains the **e2e test harness** only; production gateway packaging uses `packaging/gateway/Dockerfile`.
-- A Windows `fintetherd` build is not produced yet.
+- Gateway remains **Linux-only** in release artifacts (no macOS/Windows gateway tarballs).
 
 ## Builder-neutral release binaries and tarballs
 
-Hosted Actions jobs and owner Mac builds should **source** `scripts/release-rustflags.sh` before `cargo build --release` so panic paths and debug metadata use neutral prefixes (`/cargo`, `/rustc`, `/build`, `/home`) instead of the builder’s absolute paths. The helper preserves any `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` already set.
+Hosted Actions jobs (Linux, macOS, Windows) and optional owner Mac rebuilds should **source** `scripts/release-rustflags.sh` before `cargo build --release` so panic paths and debug metadata use neutral prefixes (`/cargo`, `/rustc`, `/build`, `/home`) instead of the builder’s absolute paths. The helper preserves any `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` already set.
 
 `scripts/package-release.sh` wraps every `.tar.gz` it writes:
 
@@ -127,7 +129,7 @@ Hosted Actions jobs and owner Mac builds should **source** `scripts/release-rust
 - root ownership in the archive (`0:0`)
 - `scripts/check-release-artifact.sh` on the tarball (fails on home/username path leaks in binaries, `._*` members, or non-root ownership)
 
-Owner Mac steps are documented in [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md). The **Release packaging hygiene** workflow (path-filtered, Linux only) runs a reduced Linux build plus `check-release-artifact.sh` on pull requests that touch the packaging scripts. **macOS packaging hygiene** (build, tarball, and artifact check) is performed on a maintainer’s Apple silicon Mac using the same scripts, not on a GitHub-hosted runner.
+Owner Mac steps are documented in [`packaging/OWNER-BUILD-macos-device.md`](../packaging/OWNER-BUILD-macos-device.md). The **Release packaging hygiene** workflow runs reduced release builds plus `check-release-artifact.sh` on pull requests that touch packaging scripts (Linux, macOS, and Windows jobs).
 
 ## Local release-script tests
 

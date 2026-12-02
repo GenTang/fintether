@@ -70,7 +70,7 @@ Device **pairing** and the ongoing **outbound WebSocket** are separate from **ag
 
 | | Supported now | Not yet / known limits |
 |---|---|---|
-| **Device** | macOS (Apple silicon), Linux x86_64 | Windows device daemon |
+| **Device** | macOS (Apple silicon), Linux x86_64, Windows x64 | Linux arm64 device, Intel Mac |
 | **Gateway** | Linux x64 and arm64 release tarballs | macOS gateway binary in v0.1.0 |
 | **Connectivity** | Live session while `fintetherd connect` runs | No offline tool-call queue if the device sleeps |
 | **Trust** | [Releases](https://github.com/finogeeks/fintether/releases) ship `SHA256SUMS` | Unsigned binaries (macOS Gatekeeper on first run) |
@@ -133,7 +133,7 @@ Step by step: [docs/finshield.md](docs/finshield.md).
 - **Bring your own agent and model.** FinTether does not ship a chat UI or a model.
 - **The device has to be online.** If the device is asleep or `fintetherd connect` is not running, that tool call fails right away. There is no offline queue. The agent's other work is not affected.
 - **You design the limits.** Folders, policy, approvals and FinShield are how you keep the agent's reach small. Connecting two machines does not by itself protect anything.
-- **Platforms today:** the device daemon supports **macOS (Apple silicon)** and **Linux x86_64**. Windows device support is in progress and is not available yet. The production gateway runs on **Linux x64 or arm64**; release tarballs exist for both. There is no macOS gateway binary in v0.1.0.
+- **Platforms today:** the device daemon ships for **macOS (Apple silicon)**, **Linux x86_64**, and **Windows x64** (release zip). The production gateway runs on **Linux x64 or arm64**; release tarballs exist for both. There is no macOS gateway binary in v0.1.0.
 - **Release status:** FinTether is pre-1.0. **v0.1.0** is published on the [Releases page](https://github.com/finogeeks/fintether/releases) with `SHA256SUMS`. Downloads are **unsigned**, so macOS shows a Gatekeeper warning the first time (the [fintetherd guide](docs/fintetherd.md#macos-allow-an-unsigned-download) shows how to allow it). Use tagged `install.sh` / `install-gateway.sh` and the agent skills above — not a Rust compile — for first-time setup.
 
 ## Security at a glance

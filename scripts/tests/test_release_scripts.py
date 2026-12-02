@@ -29,6 +29,7 @@ from release_common import (  # noqa: E402
     download_release_assets,
     expected_complete_asset_names,
     expected_hosted_asset_names,
+    expected_pre_attach_hosted_asset_names,
     fetch_draft_release,
     hosted_payload_asset_names,
     normalize_sha,
@@ -86,7 +87,8 @@ def make_paginated_releases_runner(
     return run, calls
 
 
-def write_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> None:
+def write_linux_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> None:
+    """Legacy Linux/docker hosted draft before macOS attach (attach helper tests)."""
     (d / f"fintether-gateway-v{version}-linux-amd64.docker.tar").write_bytes(b"docker-amd64")
     (d / f"fintether-gateway-v{version}-linux-arm64.docker.tar").write_bytes(b"docker-arm64")
     (d / f"fintether-gateway-v{version}-linux-x64.tar.gz").write_bytes(b"gw-x64")
@@ -108,18 +110,34 @@ def write_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> No
     ]
     meta["linux_device_archive"] = f"fintetherd-v{version}-linux-x64.tar.gz"
     write_release_metadata(d / "release-metadata.json", meta)
+    # Sums for Linux-hosted only (pre-attach); not a full validate_hosted_assets_dir set.
+    write_sha256sums(d)
+
+
+def write_hosted_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> None:
+    write_linux_hosted_fixture(d, version=version, sha=sha)
+    (d / f"fintetherd-v{version}-macos-arm64.tar.gz").write_bytes(b"mac-daemon")
+    (d / f"fintetherd-v{version}-windows-x64.zip").write_bytes(b"win-daemon")
+    meta = json.loads((d / "release-metadata.json").read_text(encoding="utf-8"))
+    meta["macos_device_archive"] = f"fintetherd-v{version}-macos-arm64.tar.gz"
+    meta["windows_device_archive"] = f"fintetherd-v{version}-windows-x64.zip"
+    write_release_metadata(d / "release-metadata.json", meta)
     write_sha256sums(d)
 
 
 def write_complete_fixture(d: Path, *, version: str = VER, sha: str = SHA_A) -> None:
     write_hosted_fixture(d, version=version, sha=sha)
-    (d / f"fintetherd-v{version}-macos-arm64.tar.gz").write_bytes(b"mac-bytes")
-    write_sha256sums(d)
 
 
-def hosted_release_fixture(hosted: Path, *, release_id: int = 463564640):
-    write_hosted_fixture(hosted)
-    assets = [{"id": 100 + i, "name": n} for i, n in enumerate(expected_hosted_asset_names(VER))]
+def hosted_release_fixture(hosted: Path, *, release_id: int = 463564640, linux_only: bool = False):
+    if linux_only:
+        write_linux_hosted_fixture(hosted)
+    else:
+        write_hosted_fixture(hosted)
+    names = (
+        expected_pre_attach_hosted_asset_names(VER) if linux_only else expected_hosted_asset_names(VER)
+    )
+    assets = [{"id": 100 + i, "name": n} for i, n in enumerate(names)]
     sums_id = next(a["id"] for a in assets if a["name"] == "SHA256SUMS")
     release = {
         "id": release_id,
@@ -443,7 +461,7 @@ class Sha256sumsAttachHelpersTests(unittest.TestCase):
     def test_preserving_keeps_hosted_lines_and_adds_mac(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            write_hosted_fixture(d)
+            write_linux_hosted_fixture(d)
             original = (d / "SHA256SUMS").read_text(encoding="utf-8")
             mac = d / f"fintetherd-v{VER}-macos-arm64.tar.gz"
             mac.write_bytes(b"mac-bytes")
@@ -467,7 +485,7 @@ class Sha256sumsAttachHelpersTests(unittest.TestCase):
     def test_preserving_replaces_existing_mac_line_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            write_hosted_fixture(d)
+            write_linux_hosted_fixture(d)
             original = (d / "SHA256SUMS").read_text(encoding="utf-8")
             mac_name = f"fintetherd-v{VER}-macos-arm64.tar.gz"
             stale = original + ("c" * 64) + f"  {mac_name}\n"
@@ -745,7 +763,9 @@ class AttachMacosTests(unittest.TestCase):
             mac.write_bytes(b"mac")
             hosted = root / "hosted"
             hosted.mkdir()
-            release, sums_id, sums_bytes = hosted_release_fixture(hosted, release_id=463564640)
+            release, sums_id, sums_bytes = hosted_release_fixture(
+                hosted, release_id=463564640, linux_only=True
+            )
             original_lines = [ln for ln in sums_bytes.decode().splitlines() if ln.strip()]
             calls: list = []
             uploaded: list = []
@@ -810,6 +830,8 @@ class FinalizeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             write_hosted_fixture(d)
+            (d / f"fintetherd-v{VER}-macos-arm64.tar.gz").unlink()
+            write_sha256sums(d)
             with self.assertRaises(ValueError):
                 mod.validate_assets(d, VER, SHA_A)
 
@@ -985,13 +1007,14 @@ class DocsAndWiringTests(unittest.TestCase):
 
 
 class WorkflowStaticTests(unittest.TestCase):
-    def test_release_workflow_has_no_macos_job(self):
+    def test_release_workflow_includes_cross_platform_daemon_jobs(self):
         text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn("gateway-docker-amd64:", text)
         self.assertIn("ubuntu-24.04-arm", text)
-        self.assertNotIn("macos-daemon:", text)
-        self.assertNotIn("windows-daemon:", text)
-        self.assertNotIn("windows-latest", text)
+        self.assertIn("macos-daemon-arm64:", text)
+        self.assertIn("windows-daemon-x64:", text)
+        self.assertIn("macos-latest", text)
+        self.assertIn("windows-latest", text)
         self.assertNotIn("linux-server:", text)
         self.assertIn("workflow_dispatch:", text)
         self.assertNotIn("pull_request:", text)
@@ -1009,6 +1032,8 @@ class WorkflowStaticTests(unittest.TestCase):
         self.assertIn("CC_x86_64_unknown_linux_musl", text)
         self.assertIn("CC_aarch64_unknown_linux_musl", text)
         self.assertIn("x86_64-unknown-linux-musl/release/fintetherd", text)
+        self.assertIn("aarch64-apple-darwin", text)
+        self.assertIn("x86_64-pc-windows-msvc", text)
         self.assertIn("--bin fintether-gateway", text)
         self.assertIn("--bin fintether-cli", text)
         self.assertIn("-p fintether-cli", text)

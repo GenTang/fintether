@@ -23,7 +23,7 @@ Install the Xcode command-line tools (`xcode-select --install`) and [rustup](htt
 
 ## Windows
 
-Building or running `fintetherd` on Windows is not supported yet. The gateway and CLI are also intended for macOS and Linux today. Hosted GitHub Actions CI runs on Linux (`ubuntu-latest`) only; macOS cross-checks and packaging hygiene are maintainer-local.
+Install [rustup](https://rustup.rs/) and the MSVC toolchain, then clone and build `fintetherd` (release CI uses `x86_64-pc-windows-msvc`). The gateway and CLI remain **Linux-focused** for production; there is no Windows gateway release artifact yet. GitHub Actions runs fmt/clippy/tests on Linux, macOS, and Windows.
 
 ## Result
 
