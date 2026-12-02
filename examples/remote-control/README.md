@@ -29,7 +29,7 @@ FinShield does not ship in this repository and is **not** run inside the gateway
    ```bash
    cd examples/remote-control
    export FINTETHER_ADMIN_TOKEN="$(openssl rand -hex 24)"
-   export FINTETHER_MCP_TOKENS_JSON='{"demo":"demo-mcp-token-for-remote-control-stack"}'
+   export FINTETHER_MCP_TOKENS_JSON='{"demo-mcp-token-for-remote-control-stack":"demo-user"}'
    docker compose up -d gateway
    ```
 
@@ -52,7 +52,7 @@ FinShield does not ship in this repository and is **not** run inside the gateway
 ## CI
 
 - **`docker-compose-e2e`**: main compose harness (repo root).
-- **`remote-control-finclaw-e2e`**: real FinShield (v0.11.19) + FinClaw `mcp outbound-test`, then the demo tool scenarios via gateway HTTP (FinClaw v0.15.0 has no non-LLM remote `tools/call` client; the script logs that explicitly). DSH and Hermes remain **config only** under `mcp-clients/`.
+- **`remote-control-finclaw-e2e`**: real FinShield + FinClaw `mcp outbound-test`, then **gateway MCP** `tools/call` (`list_devices`, `call_device_tool`, `get_task`) through `fintetherd` into FinSafe — the same path agents use at `/mcp`. FinClaw v0.15.0 still has no non-LLM remote `tools/call` CLI; tool scenarios use `scripts/mcp-legacy-jsonrpc.sh`. DSH and Hermes remain **config only** under `mcp-clients/`.
 
 ## Policy
 
