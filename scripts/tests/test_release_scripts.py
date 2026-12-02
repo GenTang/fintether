@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 import urllib.parse
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
@@ -1146,6 +1147,34 @@ class WorkflowStaticTests(unittest.TestCase):
                 env={**os.environ, "HOME": "/home/positivedoesnotappear", "USER": "noop"},
             )
             self.assertEqual(rc.returncode, 0, msg=rc.stdout + rc.stderr)
+
+    def test_windows_release_includes_install_ps1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_exe = root / "fintetherd.exe"
+            fake_exe.write_bytes(b"MZ\x90fake")
+            subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPTS / "package-release.sh"),
+                    VER,
+                    "windows-daemon",
+                    str(root),
+                    str(fake_exe),
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            archive = root / f"fintetherd-v{VER}-windows-x64.zip"
+            self.assertTrue(archive.is_file())
+            with zipfile.ZipFile(archive) as zf:
+                names = zf.namelist()
+            base = f"fintetherd-v{VER}-windows-x64/"
+            self.assertIn(f"{base}install.ps1", names)
+            self.assertIn(f"{base}uninstall.ps1", names)
+            self.assertIn(f"{base}fintetherd.exe", names)
 
     def test_check_release_artifact_rejects_home_path_in_binary(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,4 +1,4 @@
-# Remove the user-local review install. Only removes files the installer created;
+# Remove the user-local install. Only removes files the installer created;
 # other data under %LOCALAPPDATA%\FinTether (for example enrollment state) is kept.
 $ErrorActionPreference = "Stop"
 if (-not $env:LOCALAPPDATA) { throw "LOCALAPPDATA is not set; this uninstaller is for Windows only." }
@@ -15,4 +15,4 @@ foreach ($d in @($BinDir, $Root)) {
         Remove-Item -LiteralPath $d -Force
     }
 }
-Write-Host "Removed FinTether review install under $Root (if present; other files kept)."
+Write-Host "Removed FinTether install under $Root (if present; other files kept)."
