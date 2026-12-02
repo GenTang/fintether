@@ -203,6 +203,92 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  macos-daemon-arm64:
+    name: macOS arm64 daemon (fintetherd)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-apple-darwin
+      - name: Build fintetherd (Apple silicon)
+        run: |
+          rustc --version
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --release --locked \
+            -p fintetherd --bin fintetherd \
+            --target aarch64-apple-darwin
+      - name: Package and verify macOS daemon archive
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist
+          bash scripts/package-release.sh "$RELEASE_VERSION" macos-daemon dist \
+            target/aarch64-apple-darwin/release/fintetherd
+          bash scripts/check-release-artifact.sh \
+            "dist/fintetherd-v${RELEASE_VERSION}-macos-arm64.tar.gz"
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: macos-daemon-arm64
+          path: dist/fintetherd-v${{ inputs.version }}-macos-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-daemon-x64:
+    name: Windows x64 daemon (fintetherd)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check version matches Cargo.toml
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: bash scripts/check-release-version.sh
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+          targets: x86_64-pc-windows-msvc
+      - name: Build fintetherd (Windows x64)
+        shell: bash
+        run: |
+          rustc --version
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --release --locked \
+            -p fintetherd --bin fintetherd \
+            --target x86_64-pc-windows-msvc
+      - name: Package and verify Windows daemon archive
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p dist
+          bash scripts/package-release.sh "$RELEASE_VERSION" windows-daemon dist \
+            target/x86_64-pc-windows-msvc/release/fintetherd.exe
+          stage="dist/stage-win-check"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          unzip -q "dist/fintetherd-v${RELEASE_VERSION}-windows-x64.zip" -d "$stage"
+          bash scripts/check-release-artifact.sh --stage "$stage/fintetherd-v${RELEASE_VERSION}-windows-x64"
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: windows-daemon-x64
+          path: dist/fintetherd-v${{ inputs.version }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+
   publish-draft:
     name: Draft GitHub release (hosted assets)
     needs:
@@ -211,6 +297,8 @@ jobs:
       - gateway-binary-amd64
       - gateway-binary-arm64
       - linux-daemon-amd64
+      - macos-daemon-arm64
+      - windows-daemon-x64
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -236,6 +324,8 @@ jobs:
           test -f "release-assets/fintether-gateway-v${ver}-linux-x64.tar.gz"
           test -f "release-assets/fintether-gateway-v${ver}-linux-arm64.tar.gz"
           test -f "release-assets/fintetherd-v${ver}-linux-x64.tar.gz"
+          test -f "release-assets/fintetherd-v${ver}-macos-arm64.tar.gz"
+          test -f "release-assets/fintetherd-v${ver}-windows-x64.zip"
           test -f release-assets/release-metadata.json
           test -f release-assets/SHA256SUMS
           ls -l release-assets

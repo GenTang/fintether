@@ -49,3 +49,48 @@ jobs:
             target/release/fintether-cli
           bash scripts/check-release-artifact.sh \
             dist/hygiene/fintetherd-v0.0.0-hygiene-linux-x64.tar.gz
+
+  packaging-check-macos:
+    name: package + hygiene check (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Release unit tests (offline)
+        run: python3 scripts/tests/test_release_scripts.py -v
+      - name: Build and package fintetherd
+        run: |
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --locked --release -p fintetherd --bin fintetherd
+          mkdir -p dist/hygiene
+          bash scripts/package-release.sh "0.0.0-hygiene" macos-daemon dist/hygiene \
+            target/release/fintetherd
+          bash scripts/check-release-artifact.sh \
+            dist/hygiene/fintetherd-v0.0.0-hygiene-macos-arm64.tar.gz
+
+  packaging-check-windows:
+    name: package + hygiene check (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Release unit tests (offline)
+        shell: bash
+        run: python3 scripts/tests/test_release_scripts.py -v
+      - name: Build and package fintetherd
+        shell: bash
+        run: |
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --locked --release -p fintetherd --bin fintetherd
+          mkdir -p dist/hygiene
+          bash scripts/package-release.sh "0.0.0-hygiene" windows-daemon dist/hygiene \
+            target/release/fintetherd.exe
+          stage="dist/stage-win-hygiene"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          unzip -q dist/hygiene/fintetherd-v0.0.0-hygiene-windows-x64.zip -d "$stage"
+          bash scripts/check-release-artifact.sh --stage "$stage/fintetherd-v0.0.0-hygiene-windows-x64"

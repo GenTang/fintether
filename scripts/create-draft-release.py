@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create a draft GitHub release and upload release assets (hybrid-hosted set).
 
-macOS device archive is attached later on the maintainer Mac at the same SHA.
+macOS and Windows device archives are built on GitHub Actions (same draft).
 
 Usage:
   scripts/create-draft-release.py --version 0.1.0 --sha <commit> --repo owner/name --assets-dir DIR

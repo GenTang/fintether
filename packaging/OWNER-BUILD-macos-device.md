@@ -1,6 +1,6 @@
 # macOS arm64 device archive (owner build)
 
-**Not built on GitHub Actions.** Maintainer builds on native **Apple silicon** after the hosted hybrid release workflow creates a draft at a pinned commit SHA.
+**Optional fallback.** Release CI normally builds macOS arm64 on `macos-latest`. Maintainer rebuilds on native **Apple silicon** only to **replace** that archive on an existing draft at the same commit SHA.
 
 ## Preconditions
 
