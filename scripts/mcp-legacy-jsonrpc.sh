@@ -26,15 +26,25 @@ mcp_next_id() {
 mcp_post() {
   local method="$1"
   local params="${2:-{}}"
-  local id url
+  local id url body http_code
   id="$(mcp_next_id)"
   url="$(mcp_url)"
-  curl -sf \
-    -H "Authorization: Bearer ${MCP_BEARER}" \
-    -H "Content-Type: application/json" \
-    -H "Accept: application/json, text/event-stream" \
-    -d "{\"jsonrpc\":\"2.0\",\"id\":${id},\"method\":\"${method}\",\"params\":${params}}" \
-    "$url"
+  body="$(mktemp)"
+  http_code="$(
+    curl -sS -o "$body" -w "%{http_code}" \
+      -H "Authorization: Bearer ${MCP_BEARER}" \
+      -H "Content-Type: application/json" \
+      -H "Accept: application/json, text/event-stream" \
+      -d "{\"jsonrpc\":\"2.0\",\"id\":${id},\"method\":\"${method}\",\"params\":${params}}" \
+      "$url"
+  )"
+  if [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
+    echo "mcp_post ${method} HTTP ${http_code}: $(cat "$body")" >&2
+    rm -f "$body"
+    return 1
+  fi
+  cat "$body"
+  rm -f "$body"
 }
 
 mcp_initialize_session() {

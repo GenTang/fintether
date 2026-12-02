@@ -56,7 +56,6 @@ FINTETHER_ADMIN_TOKEN="$ADMIN_TOKEN" \
 FINTETHER_MCP_TOKENS_JSON="$MCP_JSON" \
 FINTETHER_ALLOW_INSECURE_PLAINTEXT=1 \
 FINTETHER_INSECURE_HTTP=1 \
-FINTETHER_INSECURE_MCP=1 \
   "$ROOT/target/debug/fintether-gateway" >/tmp/gw-rc.log 2>&1 &
 GW_PID=$!
 
@@ -113,20 +112,6 @@ for _ in $(seq 1 120); do
   sleep 0.5
 done
 [[ "$ONLINE" == "$DEVICE_ID" ]] || { log "device not online"; tail -30 /tmp/daemon-rc.log >&2; exit 1; }
-
-log "== FinClaw: outbound MCP initialize probe (no LLM) =="
-log "NOTE: finclaw-cli v0.15.0 has mcp outbound-test only — not remote tools/call without an LLM."
-log "NOTE: v0.15.0 resolves outbound YAML from ./config/mcp-servers.yaml (cwd), not FINCLAW_HOME alone."
-FINCLAW_DRIVE="$TMP/finclaw-drive"
-mkdir -p "$FINCLAW_DRIVE/config"
-cat >"$FINCLAW_DRIVE/config/mcp-servers.yaml" <<EOF
-servers:
-  - id: fintether-remote
-    url: http://127.0.0.1:$MCP/mcp
-    headers:
-      Authorization: Bearer ${MCP_BEARER}
-EOF
-( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
 
 export MCP_HTTP_BASE="http://127.0.0.1:$MCP"
 export MCP_BEARER
@@ -218,6 +203,20 @@ echo "$WRITE" | jq -e '.result.error_code == "approval_denied"' >/dev/null || {
   log "MCP expected approval_denied for fs_write"
   exit 1
 }
+
+log "== FinClaw: outbound MCP initialize probe (no LLM) =="
+log "NOTE: finclaw-cli v0.15.0 has mcp outbound-test only — not remote tools/call without an LLM."
+log "NOTE: v0.15.0 resolves outbound YAML from ./config/mcp-servers.yaml (cwd), not FINCLAW_HOME alone."
+FINCLAW_DRIVE="$TMP/finclaw-drive"
+mkdir -p "$FINCLAW_DRIVE/config"
+cat >"$FINCLAW_DRIVE/config/mcp-servers.yaml" <<EOF
+servers:
+  - id: fintether-remote
+    url: http://127.0.0.1:$MCP/mcp
+    headers:
+      Authorization: Bearer ${MCP_BEARER}
+EOF
+( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
 
 AUDIT="$DEVICE/audit.jsonl"
 test -s "$AUDIT" || { log "missing audit log"; exit 1; }
