@@ -10,7 +10,11 @@ mcp_initialize_session() {
 }
 
 mcp_post() {
-  python3 "$MCP_JSONRPC_PY" post "$1" "${2:-{}}"
+  local params="${2:-}"
+  if [[ -z "$params" ]]; then
+    params='{}'
+  fi
+  python3 "$MCP_JSONRPC_PY" post "$1" "$params"
 }
 
 mcp_call_tool_json() {
