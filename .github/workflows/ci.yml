@@ -292,7 +292,8 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y zstd bubblewrap jq curl openssl
           chmod +x scripts/install-finsafe.sh scripts/install-finclaw.sh \
-            scripts/remote-control-finclaw-e2e.sh scripts/mcp-legacy-jsonrpc.sh
+            scripts/remote-control-finclaw-e2e.sh scripts/mcp-legacy-jsonrpc.sh \
+            scripts/mcp-legacy-jsonrpc.py
           chmod +x scripts/prepare-linux-cgroup-finsafe.sh
       - name: cgroup v2 delegation (FinSafe)
         run: bash scripts/prepare-linux-cgroup-finsafe.sh
