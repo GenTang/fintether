@@ -204,19 +204,12 @@ echo "$WRITE" | jq -e '.result.error_code == "approval_denied"' >/dev/null || {
   exit 1
 }
 
-log "== FinClaw: outbound MCP initialize probe (no LLM) =="
-log "NOTE: finclaw-cli v0.15.0 has mcp outbound-test only — not remote tools/call without an LLM."
-log "NOTE: v0.15.0 resolves outbound YAML from ./config/mcp-servers.yaml (cwd), not FINCLAW_HOME alone."
-FINCLAW_DRIVE="$TMP/finclaw-drive"
-mkdir -p "$FINCLAW_DRIVE/config"
-cat >"$FINCLAW_DRIVE/config/mcp-servers.yaml" <<EOF
-servers:
-  - id: fintether-remote
-    url: http://127.0.0.1:$MCP/mcp
-    headers:
-      Authorization: Bearer ${MCP_BEARER}
-EOF
-( cd "$FINCLAW_DRIVE" && "$FINCLAW_BIN" mcp outbound-test fintether-remote --timeout 20 )
+log "== FinClaw: MCP tools/list via mcp.json (bearer headers) =="
+log "NOTE: finclaw-cli v0.15.0 sends Authorization from mcp.json; ./config/mcp-servers.yaml is not used for this probe."
+FINCLAW_MCP_JSON="$TMP/finclaw-mcp.json"
+python3 -c 'import json,sys; port,token=sys.argv[1:3]; print(json.dumps({"mcpServers":{"fintether-remote":{"url":f"http://127.0.0.1:{port}/mcp","headers":{"Authorization":f"Bearer {token}"}}}}, indent=2))' \
+  "$MCP" "$MCP_BEARER" >"$FINCLAW_MCP_JSON"
+"$FINCLAW_BIN" mcp call --config "$FINCLAW_MCP_JSON" tools/list
 
 AUDIT="$DEVICE/audit.jsonl"
 test -s "$AUDIT" || { log "missing audit log"; exit 1; }
