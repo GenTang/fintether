@@ -188,8 +188,8 @@ jobs:
           brew install zstd 2>/dev/null || true
           chmod +x scripts/install-finsafe.sh
           FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
-          echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
-          echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
+          export FINSAFE_BIN
+          export FINTETHER_REQUIRE_REAL_FINSAFE=1
           cargo build -p fintether-server --bin fintether-gateway
           cargo build -p fintetherd --bin fintetherd
           cargo build -p fintether-cli --bin fintether-cli
@@ -214,15 +214,17 @@ jobs:
             test -f "target/debug/${b}" || { echo "missing e2e binary: ${b}"; exit 1; }
           done
           root="${{ github.workspace }}/target/debug"
-          export CARGO_BIN_EXE_fintether-gateway="$root/fintether-gateway"
+          # bash rejects `export` of names that contain '-'. env(1) can set them for this process.
           export CARGO_BIN_EXE_fintetherd="$root/fintetherd"
-          export CARGO_BIN_EXE_fintether-cli="$root/fintether-cli"
           export CARGO_BIN_EXE_ftest_echo="$root/ftest_echo"
           export CARGO_BIN_EXE_ftest_sleep="$root/ftest_sleep"
           export CARGO_BIN_EXE_ftest_large="$root/ftest_large"
           export CARGO_BIN_EXE_tiny_mcp_stdio="$root/tiny_mcp_stdio"
           export CARGO_BIN_EXE_finsafe_fake="$root/finsafe_fake"
-          cargo test -p fintether-integration -- --test-threads=1
+          exec env \
+            "CARGO_BIN_EXE_fintether-gateway=$root/fintether-gateway" \
+            "CARGO_BIN_EXE_fintether-cli=$root/fintether-cli" \
+            cargo test -p fintether-integration -- --test-threads=1
       - name: cross-check x86_64-apple-darwin
         run: |
           rustup target add x86_64-apple-darwin
