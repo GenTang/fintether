@@ -18,6 +18,8 @@ VERSION="<same as Cargo.toml workspace.package.version>"
 bash scripts/check-release-version.sh "$VERSION"
 
 rustup target add aarch64-apple-darwin
+# Remap cargo home, toolchain, and workspace paths so the archive omits builder metadata.
+source scripts/release-rustflags.sh
 cargo build --locked --release \
   -p fintetherd --bin fintetherd \
   --target aarch64-apple-darwin
@@ -77,6 +79,17 @@ bash "$HOME/Library/Application Support/FinTether/uninstall-macos.sh"
 # Isolated-HOME install/uninstall smoke:
 bash scripts/packaging-install-smoke-macos.sh "dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz"
 ```
+
+## Packaging hygiene (paths, tar metadata)
+
+Release archives must not embed the builder’s home directory, username-shaped paths (`/Users/<user>/`, `/home/<user>/`), AppleDouble `._*` members, or non-root tarball ownership.
+
+- Before **every** release `cargo build`, run `source scripts/release-rustflags.sh` (sets `--remap-path-prefix` for `$CARGO_HOME`, rustup home, workspace root, and `$HOME` without dropping existing `RUSTFLAGS`).
+- `scripts/package-release.sh` sets `COPYFILE_DISABLE=1`, drops any `._*` files in the staging tree, creates `.tar.gz` with root (`0:0`) ownership (GNU tar and bsdtar), and runs `scripts/check-release-artifact.sh` on the result.
+- Run the check alone when needed: `bash scripts/check-release-artifact.sh dist/macos-attach/fintetherd-v${VERSION}-macos-arm64.tar.gz`.
+- Before attach, run the offline release-script suite on the Mac when you touch packaging scripts: `python3 scripts/tests/test_release_scripts.py -v`.
+
+Hosted **Release packaging hygiene** on GitHub Actions is **Linux only**. macOS archive verification is maintainer-local as described above.
 
 ## Limitations
 

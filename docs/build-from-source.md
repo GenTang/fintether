@@ -23,7 +23,7 @@ Install the Xcode command-line tools (`xcode-select --install`) and [rustup](htt
 
 ## Windows
 
-Building or running `fintetherd` on Windows is not supported yet. The gateway and CLI are also intended for macOS and Linux today. Hosted CI currently runs on `ubuntu-latest` and `macos-latest` only.
+Building or running `fintetherd` on Windows is not supported yet. The gateway and CLI are also intended for macOS and Linux today. Hosted GitHub Actions CI runs on Linux (`ubuntu-latest`) only; macOS cross-checks and packaging hygiene are maintainer-local.
 
 ## Result
 

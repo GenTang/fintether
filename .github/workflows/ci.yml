@@ -35,18 +35,9 @@ env:
 
 jobs:
   fmt-clippy-test:
-    name: fmt, clippy, test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: fmt, clippy, test (ubuntu)
+    runs-on: ubuntu-latest
     timeout-minutes: 55
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        include:
-          - os: ubuntu-latest
-            targets: "x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
-          - os: macos-latest
-            targets: "x86_64-apple-darwin aarch64-apple-darwin"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -54,7 +45,6 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Install Ubuntu deps (FinSafe)
-        if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y zstd bubblewrap
       - name: fmt
         run: cargo fmt --all -- --check
@@ -93,10 +83,8 @@ jobs:
         env:
           FINTETHER_E2E_TEST_TIMEOUT_SECS: "180"
         run: |
-          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
-            chmod +x scripts/prepare-linux-cgroup-finsafe.sh
-            bash scripts/prepare-linux-cgroup-finsafe.sh
-          fi
+          chmod +x scripts/prepare-linux-cgroup-finsafe.sh
+          bash scripts/prepare-linux-cgroup-finsafe.sh
           cargo build -p fintether-server --bin fintether-gateway
           cargo build -p fintetherd --bin fintetherd
           cargo build -p fintether-cli --bin fintether-cli
@@ -128,22 +116,12 @@ jobs:
           echo "CARGO_BIN_EXE_ftest_large=${{ github.workspace }}/target/debug/ftest_large" >> "$GITHUB_ENV"
           echo "CARGO_BIN_EXE_tiny_mcp_stdio=${{ github.workspace }}/target/debug/tiny_mcp_stdio" >> "$GITHUB_ENV"
           echo "CARGO_BIN_EXE_finsafe_fake=${{ github.workspace }}/target/debug/finsafe_fake" >> "$GITHUB_ENV"
-          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
-            chmod +x scripts/install-finsafe.sh
-            FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
-            echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
-            echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
-            timeout 2400 cargo test -p fintether-integration -- --test-threads=1
-          else
-            brew install zstd 2>/dev/null || true
-            chmod +x scripts/install-finsafe.sh
-            FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
-            echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
-            echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
-            cargo test -p fintether-integration -- --test-threads=1
-          fi
-      - name: cross-check fintether-agent + fintetherd (Linux aarch64 only)
-        if: matrix.os == 'ubuntu-latest'
+          chmod +x scripts/install-finsafe.sh
+          FINSAFE_BIN="$(bash scripts/install-finsafe.sh)"
+          echo "FINSAFE_BIN=$FINSAFE_BIN" >> "$GITHUB_ENV"
+          echo "FINTETHER_REQUIRE_REAL_FINSAFE=1" >> "$GITHUB_ENV"
+          timeout 2400 cargo test -p fintether-integration -- --test-threads=1
+      - name: cross-check fintether-agent + fintetherd (Linux aarch64)
         env:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
@@ -157,11 +135,6 @@ jobs:
           command -v aarch64-linux-gnu-gcc
           rustup target add aarch64-unknown-linux-gnu
           cargo check -p fintether-agent -p fintetherd --target aarch64-unknown-linux-gnu
-      - name: cross-check x86_64-apple-darwin (macOS arm64 runner)
-        if: matrix.os == 'macos-latest'
-        run: |
-          rustup target add x86_64-apple-darwin
-          cargo check -p fintether-agent -p fintetherd -p fintether-server -p fintether-audit --target x86_64-apple-darwin
 
   export-schemas:
     runs-on: ubuntu-latest

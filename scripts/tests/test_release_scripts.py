@@ -1067,14 +1067,131 @@ class WorkflowStaticTests(unittest.TestCase):
                 self.assertIn("fintether-cli", body)
                 self.assertIn("audit-verify", body)
 
+    def test_release_rustflags_prepends_remap_prefixes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = os.environ.copy()
+            env["HOME"] = tmp
+            env["CARGO_HOME"] = str(Path(tmp) / ".cargo")
+            env["RUSTFLAGS"] = "-C debuginfo=0"
+            Path(env["CARGO_HOME"]).mkdir()
+            rc = subprocess.run(
+                ["bash", "-c", "source scripts/release-rustflags.sh && printf '%s\\n' \"$RUSTFLAGS\""],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(rc.returncode, 0, msg=rc.stderr)
+            flags = rc.stdout.strip()
+            self.assertIn("-C debuginfo=0", flags)
+            self.assertIn(f"--remap-path-prefix={tmp}/=/home/", flags)
+            self.assertIn("--remap-path-prefix=", flags)
+            self.assertIn("=/build/", flags)
+            self.assertIn("=/cargo/", flags)
+
+    def test_check_release_artifact_accepts_clean_tarball(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage = root / "bundle"
+            stage.mkdir()
+            (stage / "fintetherd").write_bytes(b"clean\x00/build/src/lib.rs\x00")
+            (stage / "fintetherd").chmod(0o755)
+            archive = root / "clean.tar.gz"
+            subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPTS / "package-release.sh"),
+                    VER,
+                    "linux-daemon",
+                    str(root),
+                    str(stage / "fintetherd"),
+                ],
+                cwd=ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            found = list(root.glob("fintetherd-v*.tar.gz"))
+            self.assertEqual(len(found), 1)
+            rc = subprocess.run(
+                ["bash", str(SCRIPTS / "check-release-artifact.sh"), str(found[0])],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HOME": "/home/positivedoesnotappear", "USER": "noop"},
+            )
+            self.assertEqual(rc.returncode, 0, msg=rc.stdout + rc.stderr)
+
+    def test_check_release_artifact_rejects_home_path_in_binary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stage = root / "bundle"
+            stage.mkdir()
+            leak = b"needle /home/badbuilder/project/foo.rs and tail\x00"
+            (stage / "fintetherd").write_bytes(leak)
+            (stage / "fintetherd").chmod(0o755)
+            bundle_name = f"fintetherd-v{VER}-linux-x64"
+            subprocess.run(
+                ["tar", "-C", str(root), "-czf", str(root / "bad.tar.gz"), "bundle"],
+                check=True,
+            )
+            bad_bin = root / "badbin"
+            bad_bin.write_bytes(leak)
+            bad_bin.chmod(0o755)
+            # Tar with non-root ownership when GNU tar is available.
+            if (
+                subprocess.run(["tar", "--version"], capture_output=True, text=True).stdout
+                and "GNU" in subprocess.run(["tar", "--version"], capture_output=True, text=True).stdout
+            ):
+                staging = root / bundle_name
+                staging.mkdir()
+                (staging / "fintetherd").write_bytes(leak)
+                (staging / "fintetherd").chmod(0o755)
+                subprocess.run(
+                    [
+                        "tar",
+                        "-C",
+                        str(root),
+                        "-czf",
+                        str(root / "leak.tar.gz"),
+                        "--owner=65534",
+                        "--group=65534",
+                        "--numeric-owner",
+                        bundle_name,
+                    ],
+                    check=True,
+                )
+                rc = subprocess.run(
+                    ["bash", str(SCRIPTS / "check-release-artifact.sh"), str(root / "leak.tar.gz")],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(rc.returncode, 0)
+            rc = subprocess.run(
+                ["bash", str(SCRIPTS / "check-release-artifact.sh"), "--stage", str(stage)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HOME": "/home/ignored", "USER": "ignored"},
+            )
+            self.assertNotEqual(rc.returncode, 0, msg=rc.stdout + rc.stderr)
+            self.assertIn("VIOLATION", rc.stderr + rc.stdout)
+
+    def test_release_workflow_sources_rustflags(self):
+        text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertGreaterEqual(text.count("source scripts/release-rustflags.sh"), 3)
+
     def test_shellcheck_release_scripts_if_available(self):
         if subprocess.run(["which", "shellcheck"], capture_output=True).returncode != 0:
             self.skipTest("shellcheck not installed")
         scripts = [
             SCRIPTS / "build-release-docker-image.sh",
+            SCRIPTS / "check-release-artifact.sh",
             SCRIPTS / "collect-hybrid-release-assets.sh",
             SCRIPTS / "package-release.sh",
             SCRIPTS / "promote-release-container.sh",
+            SCRIPTS / "release-rustflags.sh",
             SCRIPTS / "install-lib.sh",
             ROOT / "packaging/gateway/docker-entrypoint.sh",
             ROOT / "install.sh",

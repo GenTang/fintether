@@ -95,6 +95,8 @@ jobs:
           rustc --version
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
           cargo build --release --locked \
             -p fintether-server --bin fintether-gateway \
             -p fintether-cli --bin fintether-cli \
@@ -138,6 +140,8 @@ jobs:
           rustc --version
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
           cargo build --release --locked \
             -p fintether-server --bin fintether-gateway \
             -p fintether-cli --bin fintether-cli \
@@ -181,6 +185,8 @@ jobs:
           rustc --version
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
           cargo build --release --locked \
             -p fintetherd --bin fintetherd \
             --target x86_64-unknown-linux-musl

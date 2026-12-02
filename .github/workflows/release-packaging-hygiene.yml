@@ -1,0 +1,51 @@
+name: Release packaging hygiene
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/package-release.sh"
+      - "scripts/check-release-artifact.sh"
+      - "scripts/release-rustflags.sh"
+      - "scripts/tests/test_release_scripts.py"
+      - ".github/workflows/release-packaging-hygiene.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/package-release.sh"
+      - "scripts/check-release-artifact.sh"
+      - "scripts/release-rustflags.sh"
+      - ".github/workflows/release-packaging-hygiene.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-packaging-hygiene-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  packaging-check-linux:
+    name: package + hygiene check (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Release unit tests (offline)
+        run: python3 scripts/tests/test_release_scripts.py -v
+      - name: Build release CLI with path remapping
+        run: |
+          # shellcheck source=scripts/release-rustflags.sh
+          source scripts/release-rustflags.sh
+          cargo build --locked --release -p fintether-cli --bin fintether-cli
+      - name: Package and verify tarball
+        run: |
+          mkdir -p dist/hygiene
+          bash scripts/package-release.sh "0.0.0-hygiene" linux-daemon dist/hygiene \
+            target/release/fintether-cli
+          bash scripts/check-release-artifact.sh \
+            dist/hygiene/fintetherd-v0.0.0-hygiene-linux-x64.tar.gz
