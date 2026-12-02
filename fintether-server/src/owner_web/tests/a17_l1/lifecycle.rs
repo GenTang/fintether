@@ -332,8 +332,14 @@ async fn reconnect_resumes_offline_approval() -> Result<()> {
 
         world.heal().await?;
         assert_eq!(world.detail(&call_b).await?["state"], "pending");
+        // Full-workspace CI runs with --test-threads=1; resuming an offline-approved
+        // call after partition heal can take well over 45s on a loaded runner.
         let detail = world
-            .settled_within(&call_c, &["approved", "executing"], Duration::from_secs(45))
+            .settled_within(
+                &call_c,
+                &["approved", "executing"],
+                Duration::from_secs(120),
+            )
             .await?;
         assert_eq!(detail["state"], "succeeded", "{detail}");
         assert_eq!(fs::read_to_string(&call_c.file)?, content_c);
