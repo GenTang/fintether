@@ -1,9 +1,9 @@
-# 产品与需求调研
+# Product and demand research
 
-本目录保存产品需求、用户场景和替代方案的调研材料。调研结论与已承诺的产品路线分开记录；进入开发的需求应在设计文档或 Issue 中关联原始证据。
+This directory holds research into product needs, user scenarios and alternatives. Research findings are separate from committed roadmap decisions. Requirements selected for implementation should link their original evidence from a design document or issue.
 
-| 日期 | 文档 | 状态 |
+| Date | Document | Status |
 | --- | --- | --- |
-| 2026-12-03 | [HN 与 Reddit 年度需求调研](2026-12-03-hn-reddit-demand-research.zh-Hans.md) | 系统检索与重点分析，尚未完成全年所有相关帖的逐帖研究 |
+| 2026-12-03 | [Annual HN and Reddit demand research](2026-12-03-hn-reddit-demand-research.md) | Systematic search and focused analysis; individual review of every relevant post for the year remains incomplete |
 
-每项调研保留研究窗口、方法、证据链接、反对意见、优先级依据和未完成项。带日期的文档是当时的判断快照；后续研究应说明新增证据及其对原结论的影响。
+Each study retains its research window, method, source links, counterevidence, priority rationale and unfinished work. Dated documents capture judgments at that time. Follow-up research should explain new evidence and its effect on earlier conclusions.
